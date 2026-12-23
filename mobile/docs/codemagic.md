@@ -1,11 +1,12 @@
 # GitHub → Codemagic → TestFlight
 
-源码仓库：https://github.com/bobo7727/stl2stp 。仓库根的 codemagic.yaml 包含两个手动启动的工作流，项目工作目录固定为 mobile/app。
+源码仓库：https://github.com/bobo7727/stl2stp 。仓库根的 codemagic.yaml 包含的工作流都需手动启动，项目工作目录固定为 mobile/app。
 
 | 工作流 | 用途 | Apple 发布凭据 |
 | --- | --- | --- |
 | ios-simulator | Mac 上编译真实 OCCT/C++ 核心、运行 Flutter 分析及测试、生成 arm64 模拟器 App ZIP | 不需要签名 |
 | ios-testflight | 签名 Release IPA，验证原生 C API 符号后上传 App Store Connect/TestFlight | 需要下述配置 |
+| ios-store-screenshots | 一次跑完 RunnerTests 和全部商店、内购审核截图（见第 7 节） | 不需要签名 |
 
 两者都固定 Flutter 3.38.7、最低 iOS 15.0，并将 Xcode 固定为 26.6（此前成功构建实际使用的版本，不再跟随 latest），同时输出实际 `xcodebuild` 版本。首次会从固定 URL 下载并校验 OCCT 8.0.1，再为 iPhone 和模拟器构建。只缓存下载包/pub 缓存，不缓存可能与 Xcode/架构不匹配的原生 build。工作流没有自动 push 触发器，先手动验证。
 
@@ -68,3 +69,9 @@ Codemagic 成功上传 IPA 到 App Store Connect，但不调用 TestFlight 外�
 每次 pull request 和 `master` 推送由仓库里的 GitHub Actions 工作流 `.github/workflows/core-regression.yml` 在 Linux 上完成。它缓存 OCCT 8.0.1 安装前缀（缓存未命中时用 `tools/bootstrap-occt.sh` 构建），再配置 `mobile/core` 并运行完整 `ctest`，其中包括 `stl2stp.regression`。公开仓库使用 GitHub 托管 runner，不另加付费服务。夹具、期望和耗时说明见 `mobile/core/tests/fixtures/README.md`。
 
 Codemagic 保持免费额度：`ios-simulator` 和 `ios-testflight` **没有**加上 Flutter `integration_test`。模拟器上的真实 `FfiEngine` 回归是单独的工作流 `ios-fixture-regression`。它的 YAML 没有 `triggering`，因此 push 和 pull request 都不会启动它，只能在 Codemagic 界面里手动开。那一次会编译模拟器核心（这是 macOS 分钟的大头），再跑 `integration_test/fixture_regression_test.dart`：确认引擎不是 `DemoEngine`，用几个已提交的 STL 夹具走 FFI 转 STEP/IGES，并用 `stl2stp_read_step` 回读 STEP。日常不要为了看转换结果去跑它；Linux ctest 已经覆盖同一批夹具的 OCCT 回读。
+
+## 7. RunnerTests 和商店截图：一次手动运行
+
+`ios-store-screenshots` 同样没有 `triggering`，只能手动开，不签名、不上传。它只编译模拟器用的核心（`SIM_ONLY=1`，省掉设备版 OCCT），App 只编译一次，然后跑 RunnerTests、iPhone 截图（1320×2868，含两张内购审核图）和 iPad 截图（2064×2752）。图片和日志都在 Artifacts 里；某一页失败时整个运行会标红，但已拍到的图仍会保留。
+
+页面由 `integration_test/store_screenshots_test.dart` 驱动，走真实 `FfiEngine` 和真实页面；价格来自 `ios/RunnerTests/Products.storekit`（StoreKitTest），改价时要同步改这个文件。流程和目录说明见 `mobile/app/tool/ios/store_screenshots.sh`。

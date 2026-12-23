@@ -10,6 +10,7 @@
 # Run on a Mac with Xcode, CMake, Ninja and Python 3: bash app/tool/ios/build_ios_core.sh
 # Env overrides: WORK (default ~/stl2stp-ios-deps), MIN_IOS (15.0), JOBS,
 #                SIM_ARCHS ("arm64;x86_64"; use "arm64" on Apple silicon only),
+#                SIM_ONLY=1 (simulator library only, no device build or xcframework),
 #                OCCT_TGZ (path to V8.0.1.tar.gz if already downloaded).
 # NOTE: written on Windows/WSL without a Mac; not executed yet. See docs/mac-setup-guide.md.
 set -euo pipefail
@@ -100,16 +101,19 @@ build_core() { # name sysroot archs
   python3 "$APP/tool/ios/check_ios_binary.py" "$OUT/libStl2StpCore.a" "${check_archs[@]}"
 }
 
-build_occt iphoneos iphoneos arm64
+SIM_ONLY="${SIM_ONLY:-0}"
+[ "$SIM_ONLY" = 1 ] || build_occt iphoneos iphoneos arm64
 build_occt iphonesimulator iphonesimulator "$SIM_ARCHS"
-build_core iphoneos iphoneos arm64
+[ "$SIM_ONLY" = 1 ] || build_core iphoneos iphoneos arm64
 build_core iphonesimulator iphonesimulator "$SIM_ARCHS"
 
-rm -rf "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
-xcodebuild -create-xcframework \
-  -library "$APP/ios/Stl2StpCore/iphoneos/libStl2StpCore.a" -headers "$REPO/core/include" \
-  -library "$APP/ios/Stl2StpCore/iphonesimulator/libStl2StpCore.a" -headers "$REPO/core/include" \
-  -output "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+if [ "$SIM_ONLY" != 1 ]; then
+  rm -rf "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+  xcodebuild -create-xcframework \
+    -library "$APP/ios/Stl2StpCore/iphoneos/libStl2StpCore.a" -headers "$REPO/core/include" \
+    -library "$APP/ios/Stl2StpCore/iphonesimulator/libStl2StpCore.a" -headers "$REPO/core/include" \
+    -output "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+fi
 
 # Force the C API symbols into Runner (nothing in Swift references them; Dart
 # looks them up at runtime with DynamicLibrary.process()).

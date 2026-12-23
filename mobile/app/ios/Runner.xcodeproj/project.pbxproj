@@ -19,6 +19,7 @@
 		A1B2C3D4E5F60718293A4B06 /* StoreChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B05 /* StoreChannel.swift */; };
 		A1B2C3D4E5F60718293A4B0A /* ProEntitlement.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B09 /* ProEntitlement.swift */; };
 		A1B2C3D4E5F60718293A4B0C /* ProEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B0B /* ProEntitlementTests.swift */; };
+		A1B2C3D4E5F60718293A4B0E /* StoreScreenshotsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B0D /* StoreScreenshotsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +66,8 @@
 		A1B2C3D4E5F60718293A4B05 /* StoreChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoreChannel.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B09 /* ProEntitlement.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProEntitlement.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B0B /* ProEntitlementTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProEntitlementTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B0D /* StoreScreenshotsTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoreScreenshotsTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B0F /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Products.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,6 +86,8 @@
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 				A1B2C3D4E5F60718293A4B0B /* ProEntitlementTests.swift */,
+				A1B2C3D4E5F60718293A4B0D /* StoreScreenshotsTests.swift */,
+				A1B2C3D4E5F60718293A4B0F /* Products.storekit */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -278,6 +283,7 @@
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
 				A1B2C3D4E5F60718293A4B0C /* ProEntitlementTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B0E /* StoreScreenshotsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

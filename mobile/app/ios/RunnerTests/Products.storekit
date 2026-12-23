@@ -1,0 +1,52 @@
+{
+  "identifier": "5A7D31C2",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "5A7D3101",
+      "localizations": [
+        {
+          "description": "Optional tip. No features or limits change.",
+          "displayName": "Small Tip",
+          "locale": "en_US"
+        },
+        {
+          "description": "自愿支持开发，不增加功能或额度。",
+          "displayName": "小小支持",
+          "locale": "zh_Hans"
+        }
+      ],
+      "productID": "com.stl2stp.app.tip.small",
+      "referenceName": "STL2STP Tip Small",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "5A7D3102",
+      "localizations": [
+        {
+          "description": "Unlock IGES, batch conversion & large files.",
+          "displayName": "STL2STP Pro",
+          "locale": "en_US"
+        },
+        {
+          "description": "解锁 IGES、批量转换和大文件。一次购买。",
+          "displayName": "STL2STP Pro",
+          "locale": "zh_Hans"
+        }
+      ],
+      "productID": "com.stl2stp.app.pro",
+      "referenceName": "STL2STP Pro",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {},
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
