@@ -137,16 +137,23 @@ class _PreviewScreenState extends State<PreviewScreen> {
           decoration: BoxDecoration(color: t.bg, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(
-                child: Text(
-                  s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
-                  key: const Key('estimateLine'),
-                  style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
-                ),
+            // Wrap: with large text the note moves below instead of overflowing.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(
+                    s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
+                    key: const Key('estimateLine'),
+                    style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
+                  ),
+                  Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
+                ],
               ),
-              Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
-            ]),
+            ),
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const Key('convertButton'),
@@ -292,12 +299,22 @@ class _PreviewScreenState extends State<PreviewScreen> {
           const HelpButton(topic: 'presets'),
         ]),
       ),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (final (i, p) in Preset.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _presetCard(s, t, p, preset == p)),
-        ],
-      ]),
+      LayoutBuilder(builder: (context, box) {
+        // Three across only while a third of the width holds the names at a
+        // readable size; otherwise (large text, very narrow) one per row.
+        final stacked = box.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(15) > 18;
+        return Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+          children: [
+            for (final (i, p) in Preset.values.indexed) ...[
+              if (i > 0) const SizedBox(width: 8, height: 8),
+              if (stacked) _presetCard(s, t, p, preset == p) else Expanded(child: _presetCard(s, t, p, preset == p)),
+            ],
+          ],
+        );
+      }),
       const SizedBox(height: 12),
       Surface(
         padding: EdgeInsets.zero,
@@ -314,9 +331,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     duration: const Duration(milliseconds: 150),
                     child: Icon(Icons.chevron_right, color: t.label2)),
                 const SizedBox(width: 6),
-                Expanded(child: Text(s.t('advanced.title'), style: TextStyle(fontSize: 17, color: t.label))),
-                Text(preset == null ? s.t('preset.custom') : s.t('preset.${preset.name}'),
-                    style: TextStyle(fontSize: 15, color: t.label2)),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      _oneLine(s.t('advanced.title'), TextStyle(fontSize: 17, color: t.label)),
+                      _oneLine(preset == null ? s.t('preset.custom') : s.t('preset.${preset.name}'),
+                          TextStyle(fontSize: 15, color: t.label2)),
+                    ],
+                  ),
+                ),
               ]),
             ),
           ),
@@ -325,6 +351,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
       ),
     ];
   }
+
+  /// One line, scaled down if needed: a name never breaks inside a word.
+  Widget _oneLine(String text, TextStyle style) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(text, maxLines: 1, softWrap: false, style: style),
+      );
 
   Widget _presetCard(S s, Tokens t, Preset p, bool selected) {
     final icon = switch (p) {
@@ -344,20 +377,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
           onTap: () => _set(_s.withPreset(p)),
           child: Container(
             constraints: const BoxConstraints(minHeight: 104),
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: selected ? t.accent : t.separator, width: selected ? 2 : 0.5),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(icon, size: 18, color: selected ? t.accent : t.label2),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(s.t('preset.${p.name}'),
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? t.accent : t.label)),
-                ),
-              ]),
+              Icon(icon, size: 18, color: selected ? t.accent : t.label2),
+              const SizedBox(height: 4),
+              _oneLine(s.t('preset.${p.name}'),
+                  TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? t.accent : t.label)),
               const SizedBox(height: 4),
               Text(s.t('preset.${p.name}.desc'), style: TextStyle(fontSize: 12, color: t.label2)),
             ]),

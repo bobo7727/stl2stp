@@ -384,7 +384,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       if (!(Platform.isIOS || Platform.isAndroid || Platform.isMacOS)) throw UnsupportedError('desktop');
       await SharePlus.instance.share(ShareParams(files: files, sharePositionOrigin: origin));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(s.t('x.share_unavailable'))));
+      messenger.showSnackBar(SnackBar(content: Text(s.t('x.share_failed'))));
     }
   }
 

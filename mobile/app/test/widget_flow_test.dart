@@ -54,7 +54,7 @@ void main() {
     final state = await makeState(prefs: {'onboardingSeen': false});
     await tester.pumpWidget(Stl2StpApp(state: state));
     await tester.pumpAndSettle();
-    expect(find.text('把 STL 变成可编辑的 CAD 文件'), findsOneWidget);
+    expect(find.text('把 STL 转成 CAD 能打开的文件'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboardingNext')));
     await tester.pumpAndSettle();
     expect(find.text('三步完成'), findsOneWidget);
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('转换完成'), findsOneWidget);
     expect(find.text('bracket.step'), findsOneWidget);
-    expect(find.text('校验通过，文件可以正常打开'), findsOneWidget);
+    expect(find.text('校验通过，导出的文件可以重新读取'), findsOneWidget);
     expect(state.history, hasLength(1));
     expect(File(state.history.first.outputPath).existsSync(), isTrue);
     expect(state.history.first.settings.simplify, isTrue);

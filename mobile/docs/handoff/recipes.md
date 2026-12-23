@@ -47,7 +47,7 @@
 
 | 表 | 来源（唯一真源） | 生成到 | 键前缀约定 |
 |---|---|---|---|
-| 设计稿表（200 键） | `design/ui/tools/build_strings.py`（生成 `design/ui/strings_zh.json`、`strings_en.json` 和原型用的 `prototype/strings.js`） | `app/assets/i18n/zh.json`、`en.json` | 按页面：`home.*`、`preview.*`、`done.*`… |
+| 设计稿表（178 键） | `design/ui/tools/build_strings.py`（生成 `design/ui/strings_zh.json`、`strings_en.json` 和原型用的 `prototype/strings.js`） | `app/assets/i18n/zh.json`、`en.json` | 按页面：`home.*`、`preview.*`、`done.*`… |
 | App 专用表（100 键） | `app/tool/app_strings.py` 里的 `S = {key: (中文, English)}` | `app/assets/i18n/app_zh.json`、`app_en.json` | `x.*`、`est.*`、`purchase.*`、`licenses` 补充等 |
 
 步骤（新增文案一般放 App 专用表）：
@@ -62,9 +62,9 @@ flutter test test/core_test.dart --name strings      # zh/en 键和占位符一�
 python3 tool/gen_ui_docs.py     # 更新 docs/handoff/strings.md 和 screen-map.md
 ```
 
-改设计稿表：改 `design/ui/tools/build_strings.py` 并运行它（`python3 design/ui/tools/build_strings.py`，生成两份 JSON），再在 `app/` 下运行 `bash tool/sync_strings.sh`（打印 `synced 200 keys`，键数随之变化），测试 `assets match design/ui string tables` 会检查两边一致。
+改设计稿表：改 `design/ui/tools/build_strings.py` 并运行它（`python3 design/ui/tools/build_strings.py`，生成两份 JSON），再在 `app/` 下运行 `bash tool/sync_strings.sh`（打印 `synced 178 keys`，键数随之变化），测试 `assets match design/ui string tables` 会检查两边一致。
 
-文案风格（`design/ui/ui-spec.md §10`）：口语化、短句、少用术语（STEP/IGES/STL 保留英文）、不用感叹号、中文引号用“”。注意测试 `zh and en have the same 200 keys` 写死了设计稿表的键数，改了键数要同时改测试。
+文案风格（`design/ui/ui-spec.md §10`）：口语化、短句、少用术语（STEP/IGES/STL 保留英文）、不用感叹号、中文引号用“”。注意测试 `zh and en have the same 178 keys` 写死了设计稿表的键数，改了键数要同时改测试。
 
 ## R3 修改预设
 

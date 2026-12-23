@@ -12,7 +12,9 @@
 #                SIM_ARCHS ("arm64;x86_64"; use "arm64" on Apple silicon only),
 #                SIM_ONLY=1 (simulator library only, no device build or xcframework),
 #                OCCT_TGZ (path to V8.0.1.tar.gz if already downloaded).
-# NOTE: written on Windows/WSL without a Mac; not executed yet. See docs/mac-setup-guide.md.
+# To build with a modified OCCT, edit the source in $WORK/OCCT-8.0.1 (an existing
+# directory is used as it is) and run this script again, then build the app.
+# Codemagic runs this script for the iOS builds. See docs/mac-setup-guide.md.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"

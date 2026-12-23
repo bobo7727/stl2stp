@@ -87,7 +87,7 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Center(
             child: TextButton.icon(
-              icon: const Icon(Icons.chat_bubble_outline, size: 18),
+              icon: const Icon(Icons.help_outline, size: 18),
               label: Text(s.t('home.other_ways'), textAlign: TextAlign.center),
               onPressed: () => _showImportHelp(context),
             ),
@@ -279,7 +279,7 @@ class _SplitHome extends StatelessWidget {
         const SizedBox(height: 4),
         Center(
           child: TextButton.icon(
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            icon: const Icon(Icons.help_outline, size: 18),
             label: Text(s.t('home.other_ways'), textAlign: TextAlign.center),
             onPressed: () => HomeScreen.showImportHelp(context),
           ),

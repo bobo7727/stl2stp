@@ -9,6 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 const privacyPolicyUrl = 'https://bobo7727.github.io/stl2stp-support/privacy.html';
 const supportUrl = 'https://bobo7727.github.io/stl2stp-support/';
 
+/// Public source of this app (with the build scripts) and of the bundled OCCT
+/// version, linked from the licence screen.
+const appSourceUrl = 'https://github.com/bobo7727/stl2stp';
+const occtSourceUrl = 'https://github.com/Open-Cascade-SAS/OCCT/tree/V8.0.1';
+
 /// True while a link still points at a reserved `.invalid` placeholder host.
 bool get linksArePlaceholders =>
     Uri.parse(privacyPolicyUrl).host.endsWith('.invalid') || Uri.parse(supportUrl).host.endsWith('.invalid');

@@ -125,12 +125,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('occtLicenseText')));
       // The text loads asynchronously behind a spinner: pump real time.
-      for (var i = 0; i < 50 && find.byKey(const Key('occtLicenseBody')).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 50 && find.byKey(const Key('licenseBody')).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
-      final body = tester.widget<SelectableText>(find.byKey(const Key('occtLicenseBody'))).data!;
+      final body = tester.widget<SelectableText>(find.byKey(const Key('licenseBody'))).data!;
       expect(body, contains('GNU LESSER GENERAL PUBLIC LICENSE'));
       expect(body, contains('Version 2.1'));
       expect(body, contains('Open CASCADE exception (version 1.0)'));
@@ -149,6 +149,8 @@ void main() {
       registerAppLicenses();
       // "All licences" opens Flutter's licence page.
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('allLicenses')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('allLicenses')));
       await tester.pump();
@@ -239,17 +241,19 @@ void main() {
       await tester.pumpAndSettle();
 
       // Sharing is unsupported (Linux/Windows) or explicitly fails above
-      // (macOS/iOS/Android): the path is copied and the history row stays.
+      // (macOS/iOS/Android). Only the former copies the path; phones never
+      // show or copy it. The history row stays either way.
       await tester.drag(find.text('keep.step'), const Offset(300, 0));
       await tester.pumpAndSettle();
-      expect(clipboard, out.path);
       final usesNativeShare = Platform.isIOS || Platform.isAndroid || Platform.isMacOS;
+      expect(clipboard, usesNativeShare ? isNull : out.path);
       expect(nativeShareCalls, hasLength(usesNativeShare ? 1 : 0));
       if (usesNativeShare) {
         expect(nativeShareCalls.single.method, 'share');
         expect((nativeShareCalls.single.arguments as Map)['paths'], [out.path]);
       }
-      expect(find.textContaining('文件路径已复制'), findsOneWidget);
+      expect(find.textContaining(usesNativeShare ? '无法打开分享面板' : '文件路径已复制'), findsOneWidget);
+      expect(find.textContaining(state.outputDir.path), findsNothing);
       expect(state.history, hasLength(2));
       ScaffoldMessenger.of(tester.element(find.text('keep.step'))).removeCurrentSnackBar();
       await tester.pumpAndSettle();

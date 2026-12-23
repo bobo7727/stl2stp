@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/estimate.dart';
@@ -103,15 +102,6 @@ class DoneScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: Text(s.t('done.another'))),
         const SizedBox(height: 8),
         Text(s.t('done.tip_pc'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: t.label2)),
-        const SizedBox(height: 8),
-        InkWell(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: result.outputPath));
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('x.copied'))));
-          },
-          child: Text('${s.t('x.output_path')}: ${result.outputPath}',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: t.label3)),
-        ),
       ]),
     );
   }

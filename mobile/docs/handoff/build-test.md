@@ -263,7 +263,7 @@ python3 weldtime.py $R/build/rel/stl2stp-cli $R/build/tmp/weld $R/app/tool/calib
 ```bash
 cd $R/app
 python3 tool/app_strings.py    # 由 tool/app_strings.py 里的表生成 assets/i18n/app_zh.json、app_en.json
-bash tool/sync_strings.sh      # 把 design/ui/strings_{zh,en}.json 拷到 assets/i18n/{zh,en}.json，打印 "synced 200 keys"
+bash tool/sync_strings.sh      # 把 design/ui/strings_{zh,en}.json 拷到 assets/i18n/{zh,en}.json，打印 "synced 178 keys"
 flutter test test/core_test.dart --name strings   # 5 个文案一致性测试
 ```
 
@@ -448,7 +448,7 @@ cp $R/build/app-shots/*.png $R/docs/handoff/screenshots/
 | 19 | core_test.dart | estimate (calibrated) | 单元 | unknown planarity widens the merge range |
 | 20 | core_test.dart | estimate (calibrated) | 单元 | range wording |
 | 21 | core_test.dart | plane counter | 单元 | bracket has 8 planes, sphere ≈ quads + pole triangles |
-| 22 | core_test.dart | strings | 单元 | zh and en have the same 200 keys and placeholders |
+| 22 | core_test.dart | strings | 单元 | zh and en have the same 178 keys and placeholders |
 | 23 | core_test.dart | strings | 单元 | app-only strings: same keys/placeholders, no clash with design keys |
 | 24 | core_test.dart | strings | 单元 | assets match design/ui string tables |
 | 25 | core_test.dart | strings | 单元 | every literal key used in lib/ exists |

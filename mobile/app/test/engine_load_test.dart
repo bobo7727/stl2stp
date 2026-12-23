@@ -135,7 +135,7 @@ void main() {
       expect(find.text('stl2stp-core failed to load'), findsOneWidget);
       expect(find.textContaining('Demo mode'), findsNothing);
       expect(find.byKey(const Key('importCard')), findsNothing);
-      expect(find.text('把 STL 变成可编辑的 CAD 文件'), findsNothing);
+      expect(find.text('把 STL 转成 CAD 能打开的文件'), findsNothing);
     });
 
     testWidgets('successful native load shows home, not the error or demo banner', (tester) async {

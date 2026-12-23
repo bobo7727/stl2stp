@@ -177,7 +177,7 @@
 |---|---|---|
 | `app.dart` | 77 | `Stl2StpApp`：`AppScope`（InheritedNotifier）包住 `MaterialApp`；主题、语言、截图边界；首屏 = 引导页或首页；命令行传入的文件 |
 | `screens/onboarding_screen.dart` | 128 | 引导页（2 页） |
-| `screens/home_screen.dart` | 349 | 首页（手机单栏 / 宽屏分栏）、导入卡片、微信/QQ 导入说明、示例按钮、最近转换 |
+| `screens/home_screen.dart` | 349 | 首页（手机单栏 / 宽屏分栏）、导入卡片、从“文件”导入的说明、示例按钮、最近转换 |
 | `screens/flow.dart` | 215 | 流程函数：`pickStl`（系统选择器，失败时输入路径）、`openModel`（加载 → 预览或错误页 / 太大页）、`shareFile`、`saveToFiles` |
 | `screens/preview_screen.dart` | 480 | 预览：3D 视图、统计、大模型警告、格式、预设、高级设置、估算、转换按钮 |
 | `screens/memory_dialog.dart` | 53 | 内存警告/拒绝对话框，`ensureMemory()` |
@@ -274,6 +274,6 @@ sequenceDiagram
 | 平台 | 位置 | 内容 |
 |---|---|---|
 | Linux | `app/linux/CMakeLists.txt` | 打包核心库（§build-test 1.3）；`runner/my_application.cc` 窗口标题 STL2STP、默认 430×900 |
-| iOS | `app/ios/Runner/Info.plist` | 文档类型（可从微信/QQ“用其他应用打开”STL）、本地化；bundle id `com.stl2stp.stl2stpApp` |
+| iOS | `app/ios/Runner/Info.plist` | 文件选择器用的 STL 导入类型（不声明文档类型，首发不支持“用其他应用打开”）、本地化；bundle id `com.stl2stp.stl2stpApp` |
 | iOS | `app/ios/Runner/AppDelegate.swift` | 目前是 Flutter 默认；需按 [mac-setup-guide.md §9.3](../mac-setup-guide.md) 加入 `stl2stp/background` 和 `stl2stp/memory` 两个 MethodChannel |
 | iOS | `app/tool/ios/build_ios_core.sh` | 编 iOS 静态 OCCT + 核心库并生成 xcconfig（未在 Mac 上运行过） |

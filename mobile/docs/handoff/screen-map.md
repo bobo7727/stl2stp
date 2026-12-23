@@ -2,24 +2,34 @@
 
 > 由 `python3 app/tool/gen_ui_docs.py` 扫描 `app/lib/screens` 和 `app/lib/widgets` 生成。文案键指 `t('...')` 的字面参数（带 `$` 的是拼接键）；widget Key 指 `Key('...')`，测试用 `find.byKey` 定位。文案内容见 [strings.md](strings.md)。
 
+## `app/lib/screens/batch_screen.dart`
+
+- 文案键（28）：`advanced.meta.$k`、`advanced.meta.placeholder`、`batch.add_more`、`batch.cancel`、`batch.cancel.body`、`batch.cancel.no`、`batch.cancel.title`、`batch.cancel.yes`、`batch.count`、`batch.faces`、`batch.finish`、`batch.format`、`batch.meta`、`batch.none_ready`、`batch.preset`、`batch.progress`、`batch.reading`、`batch.settings`、`batch.share_all`、`batch.start`、`batch.state.${it.state.name}`、`batch.state.running`、`batch.summary`、`batch.title`、`batch.too_many`、`batch.unreadable`、`preset.${pr.name}`、`x.share_failed`
+- widget Key（9）：`batchAddMore`、`batchFinish`、`batchFormat`、`batchPreset`、`batchShareAll`、`batchStart`、`batchStatus`、`batchStop`、`batchStopYes`
+
 ## `app/lib/screens/converting_screen.dart`
 
 - 文案键（8）：`cancel.confirm.body`、`cancel.confirm.no`、`cancel.confirm.title`、`cancel.confirm.yes`、`converting.cancel`、`converting.elapsed`、`converting.stage.${st.name}`、`converting.title`
 - widget Key（2）：`cancelButton`、`cancelYes`
 
+## `app/lib/screens/core_load_error_screen.dart`
+
+- 文案键（2）：`x.core_unavailable.body`、`x.core_unavailable.title`
+- widget Key（3）：`coreLoadError`、`coreLoadErrorDetail`、`coreLoadErrorTitle`
+
 ## `app/lib/screens/done_screen.dart`
 
-- 文案键（20）：`common.done`、`done.another`、`done.faces`、`done.iges_surfaces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`x.copied`、`x.not_solid`、`x.output_path`、`x.repaired`、`x.verify_failed`
+- 文案键（18）：`common.done`、`done.another`、`done.faces`、`done.iges_surfaces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`x.not_solid`、`x.repaired`、`x.verify_failed`
 - widget Key（3）：`doneButton`、`doneTitle`、`shareButton`
 
 ## `app/lib/screens/error_screen.dart`
 
-- 文案键（10）：`common.back`、`common.retry`、`error.$key.body`、`error.$key.title`、`error.cancelled.action`、`error.choose_other`、`error.copy_details`、`error.memory.action`、`error.too_big.action`、`x.copied`
+- 文案键（11）：`common.back`、`common.retry`、`error.$key.body`、`error.$key.title`、`error.cancelled.action`、`error.choose_other`、`error.copy_details`、`error.free_limit.action`、`error.memory.action`、`error.too_big.action`、`x.copied`
 - widget Key（3）：`errorNotice`、`errorPrimary`、`errorTitle`
 
 ## `app/lib/screens/flow.dart`
 
-- 文案键（10）：`common.cancel`、`common.ok`、`import.loading`、`x.copied`、`x.open_path.hint`、`x.open_path.picker_failed`、`x.open_path.title`、`x.output_path`、`x.saved_to`、`x.share_unavailable`
+- 文案键（11）：`batch.picker_note`、`common.cancel`、`common.ok`、`import.loading`、`x.open_path.hint`、`x.open_path.picker_failed`、`x.open_path.title`、`x.save_failed`、`x.saved_to`、`x.share_failed`、`x.share_unavailable`
 - widget Key（1）：`pathField`
 
 ## `app/lib/screens/help_screen.dart`
@@ -34,13 +44,13 @@
 
 ## `app/lib/screens/home_screen.dart`
 
-- 文案键（22）：`$i`、`app.tagline`、`common.done`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
-- widget Key（6）：`detailPlaceholder`、`helpButton`、`importCard`、`sampleButton`、`settingsButton`、`splitLeft`
+- 文案键（24）：`$i`、`app.tagline`、`batch.entry`、`batch.entry.pro`、`common.done`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
+- widget Key（7）：`batchButton`、`detailPlaceholder`、`helpButton`、`importCard`、`sampleButton`、`settingsButton`、`splitLeft`
 
 ## `app/lib/screens/licenses_screen.dart`
 
-- 文案键（10）：`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`x.licenses.all`、`x.licenses.occt_source`、`x.licenses.occt_text`、`x.licenses.others`
-- widget Key（3）：`allLicenses`、`occtLicenseBody`、`occtLicenseText`
+- 文案键（12）：`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`settings.about.link_copied`、`x.licenses.all`、`x.licenses.app_text`、`x.licenses.occt_text`、`x.licenses.others`、`x.licenses.rebuild`
+- widget Key（4）：`allLicenses`、`appLicenseText`、`licenseBody`、`occtLicenseText`
 
 ## `app/lib/screens/memory_dialog.dart`
 
@@ -54,8 +64,8 @@
 
 ## `app/lib/screens/paywall_screen.dart`
 
-- 文案键（19）：`common.placeholder_tag`、`paywall.buy`、`paywall.feature.$k`、`paywall.free_limit`、`paywall.later`、`paywall.placeholder_banner`、`paywall.restore`、`paywall.title`、`purchase.buy_price`、`purchase.buying`、`purchase.cancelled`、`purchase.failed`、`purchase.mock_note`、`purchase.nothing_to_restore`、`purchase.restored`、`purchase.restoring`、`purchase.status.pro`、`purchase.success`、`purchase.unavailable`
-- widget Key（2）：`buyButton`、`restoreButton`
+- 文案键（21）：`pro.buy`、`pro.cancelled`、`pro.failed`、`pro.feature.$k`、`pro.free_note`、`pro.later`、`pro.nothing_to_restore`、`pro.pending`、`pro.price_loading`、`pro.price_retry`、`pro.restore`、`pro.restored`、`pro.status.pro`、`pro.subtitle`、`pro.success`、`pro.title`、`pro.unavailable`、`pro.unverified`、`purchase.buying`、`purchase.mock_note`、`purchase.restoring`
+- widget Key（6）：`buyButton`、`freeOption`、`laterButton`、`priceRetry`、`proTitle`、`restoreButton`
 
 ## `app/lib/screens/preview_screen.dart`
 
@@ -64,8 +74,13 @@
 
 ## `app/lib/screens/settings_screen.dart`
 
-- 文案键（35）：`advanced.meta.placeholder`、`common.cancel`、`common.ok`、`help.title`、`preset.${p.name}`、`preset.${st.defaultPreset}`、`purchase.status.pro`、`settings.about`、`settings.about.engine`、`settings.about.feedback`、`settings.about.licenses`、`settings.about.privacy`、`settings.about.privacy.value`、`settings.about.version`、`settings.appearance`、`settings.appearance.dark`、`settings.appearance.light`、`settings.appearance.system`、`settings.clear_history`、`settings.default_format`、`settings.default_meta`、`settings.default_meta.value`、`settings.default_preset`、`settings.defaults`、`settings.language`、`settings.language.value`、`settings.purchase`、`settings.purchase.free`、`settings.purchase.restore`、`settings.purchase.status`、`settings.title`、`x.engine`、`x.language.en`、`x.language.zh`、`x.reset_purchase`
-- widget Key（4）：`languageDropdown`、`purchaseStatus`、`settingsHelp`、`settingsRestore`
+- 文案键（37）：`advanced.meta.placeholder`、`common.cancel`、`common.ok`、`help.title`、`preset.${p.name}`、`preset.${st.defaultPreset}`、`pro.status.free`、`pro.status.pro`、`settings.about`、`settings.about.engine`、`settings.about.licenses`、`settings.about.link_copied`、`settings.about.privacy.value`、`settings.about.privacy_policy`、`settings.about.support`、`settings.about.version`、`settings.appearance`、`settings.appearance.dark`、`settings.appearance.light`、`settings.appearance.system`、`settings.clear_history`、`settings.default_format`、`settings.default_meta`、`settings.default_meta.value`、`settings.default_preset`、`settings.defaults`、`settings.language`、`settings.language.value`、`settings.purchase`、`settings.purchase.restore`、`settings.purchase.status`、`settings.title`、`support.title`、`x.engine`、`x.language.en`、`x.language.zh`、`x.reset_purchase`
+- widget Key（7）：`languageDropdown`、`purchaseStatus`、`settingsHelp`、`settingsPrivacy`、`settingsRestore`、`settingsSupport`、`supportRow`
+
+## `app/lib/screens/support_screen.dart`
+
+- 文案键（11）：`support.body`、`support.button`、`support.cancelled`、`support.failed`、`support.loading`、`support.pending`、`support.retry`、`support.thanks`、`support.title`、`support.unavailable`、`support.unverified`
+- widget Key（4）：`supportBody`、`tipButton.${p.id}`、`tipRetry`、`tipUnavailable`
 
 ## `app/lib/widgets/common.dart`
 

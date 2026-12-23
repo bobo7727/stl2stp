@@ -46,7 +46,7 @@ app/
 各平台的改动：
 - `linux/CMakeLists.txt`：把预编译的 `libstl2stp-core.so` 一起装进 bundle 的 `lib/`。默认找 `<仓库>/build/core-shared/libstl2stp-core.so`，可用环境变量 `STL2STP_CORE_LIB` 指定；找不到时 App 仍能运行（演示模式）。
 - `linux/runner/my_application.cc`：窗口默认 430×900，标题 STL2STP，像手机一样预览。
-- `ios/Runner/Info.plist`：显示名 STL2STP，声明可打开 `.stl`（“用其他应用打开”），中文为开发语言。
+- `ios/Runner/Info.plist`：显示名 STL2STP，声明文件选择器识别的 `.stl` 类型（首发不支持“用其他应用打开”），中文为开发语言。
 - `ios/Flutter/Debug|Release.xcconfig`：可选包含 `Stl2StpCore.xcconfig`（由 `build_ios_core.sh` 生成，负责链接静态库）。没有这个文件时 iOS 工程照常编译，运行时进演示模式。
 - `macos/Runner/*.entitlements`：允许读写用户选择的文件。
 
