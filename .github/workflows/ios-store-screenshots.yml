@@ -1,0 +1,87 @@
+# RunnerTests plus every App Store and in-app purchase review screenshot, on the
+# free standard macOS runner (public repository). The same job as the Codemagic
+# workflow ios-store-screenshots: simulator only, no signing, no upload to Apple,
+# no secrets. Manual.
+name: iOS store screenshots
+
+on:
+  workflow_dispatch:
+  # TEMPORARY: GitHub offers "Run workflow" only once this file is on master.
+  # Remove this push trigger before merging.
+  push:
+    branches: [bobo7727/stl2stp-launch]
+    paths: ['mobile/**', '.github/workflows/ios-store-screenshots.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-26 # standard Apple silicon runner; never -large / -xlarge
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      FLUTTER_VERSION: 3.38.7
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile/app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >>"$GITHUB_PATH"
+
+      # Cheap checks first: a wrong device list must not cost an OCCT build.
+      - name: Record toolchain and check scripts
+        run: |
+          for tool in cmake ninja; do command -v "$tool" >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"; done
+          git log -1 --format="Build commit: %H %s"
+          sysctl -n hw.ncpu hw.memsize
+          flutter --version
+          xcodebuild -version
+          python3 tool/ios/core_symbols.py
+          python3 tool/ios/test_store_screenshots.py
+          xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro Max'
+          xcrun simctl list devices available | grep 'iPad Pro 13-inch'
+          xcrun swiftc -typecheck -sdk "$(xcrun --sdk macosx --show-sdk-path)" tool/ios/finish_screenshots.swift
+          plutil -lint ios/Runner.xcodeproj/project.pbxproj
+          flutter pub get
+
+      - name: Restore OCCT 8.0.1 (simulator)
+        id: occt
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphonesimulator
+          key: occt-8.0.1-iossim-arm64-xcode26.6-${{ hashFiles('mobile/app/tool/ios/build_ios_core.sh') }}
+
+      - name: Build OCCT and the real core (simulator only)
+        run: REUSE_OCCT=1 SIM_ONLY=1 SIM_ARCHS=arm64 bash tool/ios/build_ios_core.sh
+
+      # Right after the build, so a later failure does not cost it.
+      - name: Save OCCT 8.0.1 (simulator)
+        if: steps.occt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphonesimulator
+          key: ${{ steps.occt.outputs.cache-primary-key }}
+
+      - name: RunnerTests and all screenshots
+        run: bash tool/ios/store_screenshots.sh
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-screenshots
+          path: mobile/app/build/store-screenshots
+          if-no-files-found: warn
+          retention-days: 14

@@ -25,7 +25,7 @@ final class StoreScreenshotsTests: XCTestCase {
     session.locale = Locale(identifier: "en_US")
 
     let result = shots.appendingPathComponent("result.txt")
-    let deadline = Date().addingTimeInterval(600)
+    let deadline = Date().addingTimeInterval(1500)
     let shareShown = shots.appendingPathComponent("share-shown")
     while !files.fileExists(atPath: result.path), Date() < deadline {
       if !files.fileExists(atPath: shareShown.path), await Self.isShareSheetUp() {
@@ -33,7 +33,7 @@ final class StoreScreenshotsTests: XCTestCase {
       }
       try await Task.sleep(nanoseconds: 500_000_000)
     }
-    let text = (try? String(contentsOf: result, encoding: .utf8)) ?? "no result within 10 minutes"
+    let text = (try? String(contentsOf: result, encoding: .utf8)) ?? "no result within 25 minutes"
     session.clearTransactions()
     XCTAssertEqual(text, "ok")
   }

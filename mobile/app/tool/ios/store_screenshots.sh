@@ -102,7 +102,7 @@ take_screenshots() { # folder width height udid mode
     # The second attempt starts from nothing, so a stale picture can never pass.
     rm -rf "$SHOTS" "${OUT:?}/$folder"
     mkdir -p "$SHOTS/in" "$OUT/$folder"
-    cp ../core/tests/fixtures/04_torus.stl "$SHOTS/in/torus.stl"
+    python3 tool/ios/sample_gear.py "$SHOTS/in/gear.stl"
     printf '%s' "$mode" >"$SHOTS/enabled"
     serve_requests "$udid" "$OUT/$folder" &
     server=$!

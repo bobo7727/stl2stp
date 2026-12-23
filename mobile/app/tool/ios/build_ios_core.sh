@@ -11,6 +11,7 @@
 # Env overrides: WORK (default ~/stl2stp-ios-deps), MIN_IOS (15.0), JOBS,
 #                SIM_ARCHS ("arm64;x86_64"; use "arm64" on Apple silicon only),
 #                SIM_ONLY=1 (simulator library only, no device build or xcframework),
+#                REUSE_OCCT=1 (keep a finished OCCT install in $WORK, e.g. a CI cache),
 #                OCCT_TGZ (path to V8.0.1.tar.gz if already downloaded).
 # To build with a modified OCCT, edit the source in $WORK/OCCT-8.0.1 (an existing
 # directory is used as it is) and run this script again, then build the app.
@@ -49,6 +50,10 @@ ios_common=(
 build_occt() { # name sysroot archs
   local name=$1 sysroot=$2 archs=$3
   local B="$WORK/build-occt-$name" P="$WORK/occt-$name"
+  if [ "${REUSE_OCCT:-0}" = 1 ] && [ "$(cat "$P/.complete" 2>/dev/null)" = "$OCCT_SHA256 $archs $MIN_IOS" ]; then
+    echo "Reusing the OCCT install in $P"
+    return
+  fi
   # Always reconfigure so changed architectures/deployment targets invalidate
   # the affected outputs. CMake/Ninja still reuse work for unchanged inputs.
   cmake "${ios_common[@]}" -S "$WORK/OCCT-8.0.1" -B "$B" \
@@ -64,6 +69,7 @@ build_occt() { # name sysroot archs
     -DUSE_FREEIMAGE=OFF -DUSE_RAPIDJSON=OFF -DUSE_DRACO=OFF -DUSE_TBB=OFF -DUSE_VTK=OFF
   cmake --build "$B" --parallel "$JOBS"
   cmake --install "$B"
+  printf '%s' "$OCCT_SHA256 $archs $MIN_IOS" >"$P/.complete"
 }
 
 build_core() { # name sysroot archs

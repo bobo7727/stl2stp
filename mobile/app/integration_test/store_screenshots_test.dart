@@ -23,7 +23,7 @@ import 'package:stl2stp_app/state/app_state.dart';
 
 /// Shared with the script and the XCTest (simulator apps see the Mac's /tmp).
 const _dir = '/tmp/stl2stp-shots';
-const _sample = '$_dir/in/torus.stl';
+const _sample = '$_dir/in/gear.stl';
 
 final _taken = <String>{};
 
@@ -132,6 +132,8 @@ void main() {
     expect(step.startsWith('ISO-10303-21;'), isTrue);
     expect(step.contains('MANIFOLD_SOLID_BREP'), isTrue);
     expect(step.contains('DEMO'), isFalse);
+    expect(find.text(S.of(tester.element(find.byKey(const Key('doneTitle')))).t('x.repaired')), findsNothing,
+        reason: 'the sample must be a clean model');
   }
 
   testWidgets('store: preview, settings, result', (tester) async {

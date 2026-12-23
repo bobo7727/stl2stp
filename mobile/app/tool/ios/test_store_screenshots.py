@@ -5,10 +5,12 @@ Checks the orchestration only (device choice, request/answer loop, retry,
 exit status); it does not validate Xcode, StoreKit or the pictures.
 """
 
+import collections
 import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,7 +40,7 @@ if name == 'xcodebuild' and 'test-without-building' in args:
         assert not (shots / 'enabled').exists()
         sys.exit(int(os.environ.get('MOCK_UNIT_STATUS', '0')))
     mode = (shots / 'enabled').read_text()
-    assert (shots / 'in/torus.stl').is_file()
+    assert (shots / 'in/gear.stl').is_file()
     flaky = pathlib.Path(os.environ['MOCK_LOG'] + '.failed')
     if os.environ.get('MOCK_FLAKY') and not flaky.exists():
         flaky.touch()
@@ -69,7 +71,7 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.root = Path(scratch.name)
         source = Path(__file__).resolve().parents[3]
         self.app = self.root / "mobile/app"
-        for relative in ("app/tool/ios/store_screenshots.sh", "core/tests/fixtures/04_torus.stl"):
+        for relative in ("app/tool/ios/store_screenshots.sh", "app/tool/ios/sample_gear.py"):
             target = self.root / "mobile" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / relative, target)
@@ -84,6 +86,20 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
                         MOCK_DEVICES=json.dumps(DEVICES))
         self.env["PATH"] = str(tools) + os.pathsep + self.env["PATH"]
         self.out = self.app / "build/store-screenshots"
+
+    def test_sample_model_is_watertight(self):
+        path = self.root / "gear.stl"
+        subprocess.run([sys.executable, str(self.app / "tool/ios/sample_gear.py"), str(path)], check=True)
+        data = path.read_bytes()
+        count = struct.unpack("<I", data[80:84])[0]
+        self.assertEqual(len(data), 84 + 50 * count)
+        self.assertLess(count, 50000)  # free tier
+        edges = collections.Counter()
+        for i in range(count):
+            a, b, c = (data[84 + 50 * i + 12 * k:96 + 50 * i + 12 * k] for k in (1, 2, 3))
+            edges.update([(a, b), (b, c), (c, a)])
+        for (a, b), uses in edges.items():
+            self.assertTrue(a != b and uses == 1 and edges[b, a] == 1)
 
     def run_script(self, **env):
         run = subprocess.run(["bash", str(self.app / "tool/ios/store_screenshots.sh")],
