@@ -10,6 +10,8 @@ workflows:
       flutter: 3.38.7
       xcode: "26.6"
       cocoapods: default
+      vars:
+        SIM_IOS: "26.2" # StoreKit tests cannot run on the iOS 26.5 simulator, see store_screenshots.sh
     cache:
       cache_paths:
         - $HOME/.pub-cache
@@ -23,6 +25,9 @@ workflows:
           git log -1 --format="Build commit: %H %s"
           flutter --version
           xcodebuild -version
+          # The Xcode 26.6 image comes with iOS 26.5 only. Stop here, before the OCCT build, if 26.2 cannot be had.
+          xcrun simctl list runtimes | grep -F "iOS $SIM_IOS " || xcodebuild -downloadPlatform iOS -buildVersion "$SIM_IOS"
+          xcrun simctl list devices available | grep -F -- "-- iOS $SIM_IOS --"
           python3 tool/ios/core_symbols.py
           python3 tool/ios/test_core_symbols.py
           python3 tool/ios/test_build_ios_core.py
@@ -72,24 +77,25 @@ workflows:
           mkdir -p "$CM_BUILD_DIR/mobile/build"
           git log -1 --format="Build commit: %H %s" | tee "$CM_BUILD_DIR/mobile/build/ios-simulator-xctest.log"
           # Do not hard-code a device model: the image's simulators change with Xcode.
-          # Pick an available iPhone from the newest iOS runtime, by its UDID.
+          # Pick an available iPhone on iOS $SIM_IOS, by its UDID.
           SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, os, sys
           data = json.load(sys.stdin)["devices"]
           found = []
           for runtime, devices in data.items():
               if "iOS" not in runtime:
                   continue
-              ver = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[-1].split("-") if x.isdigit())
+              if runtime.rsplit("iOS-", 1)[-1].replace("-", ".") != os.environ["SIM_IOS"]:
+                  continue
               for d in devices:
                   if d.get("isAvailable", True) and d["name"].startswith("iPhone"):
-                      found.append((ver, d["name"], d["udid"]))
-          # newest runtime first; then a plain "iPhone <number>" model; then name
-          found.sort(key=lambda t: (t[0], t[1][7:].isdigit(), t[1]), reverse=True)
-          print(found[0][2] if found else "")
+                      found.append((d["name"], d["udid"]))
+          # a plain "iPhone <number>" model first; then name
+          found.sort(key=lambda t: (t[0][7:].isdigit(), t[0]), reverse=True)
+          print(found[0][1] if found else "")
           ')
           if [ -z "$SIM_ID" ]; then
-            echo "No available iPhone simulator on this image:" | tee -a "$CM_BUILD_DIR/mobile/build/ios-simulator-xctest.log"
+            echo "No available iPhone simulator with iOS $SIM_IOS on this image:" | tee -a "$CM_BUILD_DIR/mobile/build/ios-simulator-xctest.log"
             xcrun simctl list devices available | tee -a "$CM_BUILD_DIR/mobile/build/ios-simulator-xctest.log"
             exit 1
           fi
@@ -262,6 +268,8 @@ workflows:
       flutter: 3.38.7
       xcode: "26.6"
       cocoapods: default
+      vars:
+        SIM_IOS: "26.2" # StoreKit tests cannot run on the iOS 26.5 simulator, see store_screenshots.sh
     cache:
       cache_paths:
         - $HOME/.pub-cache
@@ -276,6 +284,9 @@ workflows:
           git log -1 --format="Build commit: %H %s"
           flutter --version
           xcodebuild -version
+          # The Xcode 26.6 image comes with iOS 26.5 only. Stop here, before the OCCT build, if 26.2 cannot be had.
+          xcrun simctl list runtimes | grep -F "iOS $SIM_IOS " || xcodebuild -downloadPlatform iOS -buildVersion "$SIM_IOS"
+          xcrun simctl list devices available | grep -F -- "-- iOS $SIM_IOS --"
           python3 tool/ios/core_symbols.py
           python3 tool/ios/test_store_screenshots.py
           xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro Max'

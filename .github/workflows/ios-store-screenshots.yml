@@ -6,11 +6,6 @@ name: iOS store screenshots
 
 on:
   workflow_dispatch:
-  # TEMPORARY: GitHub offers "Run workflow" only once this file is on master.
-  # Remove this push trigger before merging.
-  push:
-    branches: [bobo7727/stl2stp-launch]
-    paths: ['mobile/**', '.github/workflows/ios-store-screenshots.yml']
 
 permissions:
   contents: read

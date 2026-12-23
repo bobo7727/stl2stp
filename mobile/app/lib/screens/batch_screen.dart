@@ -10,7 +10,6 @@ import '../core/estimate.dart' show formatBytes, formatCount;
 import '../core/models.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
-import '../state/history.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import 'flow.dart';
@@ -279,6 +278,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
     final state = _state = AppScope.read(context);
     _runner = BatchRunner(
       engine: state.engine,
+      convert: state.convert,
       inputs: widget.inputs, // unreadable files end as failed, so totals match the selection
       settings: widget.settings,
       memoryGuard: state.memoryGuard,
@@ -286,18 +286,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       outputPathFor: state.outputPathFor,
       isAllowed: () => state.batchLimit() == null,
       maxFacesNow: () => state.maxFacesNow,
-      onFileDone: (item, r) {
-        final bytes = File(r.outputPath).existsSync() ? File(r.outputPath).lengthSync() : 0;
-        state.recordConversion();
-        state.addHistory(HistoryEntry(
-          outputPath: r.outputPath,
-          format: widget.settings.format,
-          bytes: bytes,
-          time: DateTime.now(),
-          sourceName: item.input.name,
-          settings: widget.settings,
-        ));
-      },
+      onFileDone: (_, _) => state.recordConversion(),
     )..addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
     state.haptics.start();

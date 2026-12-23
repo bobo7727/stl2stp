@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stl2stp_app/app.dart';
+import 'package:stl2stp_app/batch/batch_runner.dart';
 import 'package:stl2stp_app/core/demo_engine.dart';
 import 'package:stl2stp_app/core/engine.dart';
 import 'package:stl2stp_app/core/models.dart';
@@ -23,12 +24,21 @@ import 'package:stl2stp_app/state/history.dart';
 
 import 'tip_test.dart' show FakeNative;
 
+/// What a finished STEP file looks like to the app.
+const _stepText = 'ISO-10303-21;\nEND-ISO-10303-21;\n';
+
 /// Records requests; each conversion ends with [answer] (or throws it).
 class _Engine extends DemoEngine {
   _Engine({this.faces = 100}) : super(stepDelay: Duration.zero);
   final int faces;
   final requests = <ConvertRequest>[];
   Completer<void>? gate;
+
+  /// Like [gate], but after the file is written: the engine is reading it back.
+  Completer<void>? verifying;
+
+  /// Ends like this instead of ok, leaving what it wrote so far behind.
+  int? failStatus;
   Object? throws;
 
   @override
@@ -39,8 +49,15 @@ class _Engine extends DemoEngine {
       {required void Function(ConvertProgress) onProgress, required CancelToken cancel}) async {
     requests.add(request);
     await gate?.future;
+    if (failStatus != null || throws != null) {
+      File(request.outputPath).writeAsStringSync('cut');
+      Directory('${request.outputPath}.stl2stp-1-2').createSync();
+      File('${request.outputPath}.stl2stp-1-2/output.tmp').writeAsStringSync('cut');
+    }
     if (throws != null) throw throws!;
-    File(request.outputPath).writeAsStringSync('x');
+    if (failStatus != null) return ConvertResult(status: failStatus!, outputPath: request.outputPath);
+    File(request.outputPath).writeAsStringSync(_stepText);
+    await verifying?.future;
     return ConvertResult(status: CoreStatus.ok, outputPath: request.outputPath, verified: true);
   }
 }
@@ -572,6 +589,179 @@ void main() {
       expect(state.history, hasLength(HistoryStore.maxEntries));
       state.clearHistory();
       expect(launch().history, isEmpty);
+    });
+  });
+
+  group('11. a running conversion is out of reach of the history actions', () {
+    HistoryEntry entry(String path) => HistoryEntry(
+        outputPath: path, format: ExportFormat.step, bytes: 1, time: DateTime(2026), sourceName: 'x.stl',
+        settings: const ConvertSettings());
+
+    /// Every file below the app folder that belongs to a conversion.
+    List<String> files(AppState state) => [
+          for (final f in state.outputDir.listSync(recursive: true).whereType<File>())
+            if (f.path.contains('.step')) f.path.substring(state.outputDir.path.length + 1),
+        ]..sort();
+
+    /// The same data after the app was closed and opened again.
+    AppState relaunch(AppState state) => AppState(engine: state.engine, prefs: state.prefs, outputDir: state.outputDir);
+
+    /// Opens the preview of /tmp/x.stl and converts until the file is being verified.
+    Future<void> startVerifying(WidgetTester tester, AppState state, _Engine e) async {
+      e.verifying = Completer();
+      await openPreview(tester, state, 100, const ConvertSettings());
+      await tester.tap(convert);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(File(e.requests.single.outputPath).existsSync(), isTrue, reason: 'written, not finished');
+    }
+
+    void expectDone(AppState state, String name) {
+      expect(find.byKey(const Key('doneTitle')), findsOneWidget);
+      expect(find.text(name), findsWidgets);
+      expect(state.history.first.fileName, name);
+      expect(File(state.history.first.outputPath).lengthSync(), _stepText.length);
+      expect(state.history.first.bytes, _stepText.length);
+    }
+
+    for (final withOld in [false, true]) {
+      testWidgets('cleared during verification (${withOld ? 'one old record' : 'no records'}): the new file stays',
+          (tester) async {
+        final e = _Engine();
+        final state = await makeState(tester, e);
+        if (withOld) {
+          final old = File('${state.outputDir.path}/Outputs/old.step')
+            ..createSync(recursive: true)
+            ..writeAsStringSync(_stepText);
+          state.addHistory(entry(old.path));
+        }
+        await startVerifying(tester, state, e);
+        state.clearHistory();
+        e.verifying!.complete();
+        await tester.pumpAndSettle();
+        expectDone(state, 'x.step');
+        expect(files(state), ['Outputs/x.step'], reason: 'the old file is gone');
+      });
+    }
+
+    testWidgets('an old record without its file, removed during verification, does not take the new file along',
+        (tester) async {
+      final e = _Engine();
+      var state = await makeState(tester, e);
+      state.addHistory(entry('${state.outputDir.path}/Outputs/x.step')); // deleted, but that was never saved
+      state = relaunch(state);
+      await startVerifying(tester, state, e);
+      state.deleteHistory(state.history.single);
+      e.verifying!.complete();
+      await tester.pumpAndSettle();
+      expectDone(state, 'x.step');
+    });
+
+    testWidgets('a name in the history is never used again, also after the app folder moved', (tester) async {
+      final e = _Engine();
+      var state = await makeState(tester, e);
+      state
+        ..addHistory(entry('/old/container/Outputs/x.step'))
+        ..addHistory(entry('${state.outputDir.path}/Outputs/x (2).step'));
+      state = relaunch(state);
+      final old = state.history.toList();
+      await startVerifying(tester, state, e);
+      e.verifying!.complete();
+      await tester.pumpAndSettle();
+      expectDone(state, 'x (3).step');
+      old.forEach(state.deleteHistory);
+      expect(state.history.single.exists, isTrue);
+    });
+
+    testWidgets('a removal that comes too late does not hit a newer record of the same name', (tester) async {
+      final state = await makeState(tester, _Engine());
+      final path = '${state.outputDir.path}/Outputs/x.step';
+      state.addHistory(entry(path));
+      final stale = state.history.single;
+      state.clearHistory();
+      File(path)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('x');
+      state
+        ..addHistory(entry(path))
+        ..deleteHistory(stale);
+      expect(state.history.single.exists, isTrue);
+    });
+
+    testWidgets('the file cannot be moved to the outputs: an error, not a success', (tester) async {
+      final e = _Engine();
+      final state = await makeState(tester, e);
+      await startVerifying(tester, state, e);
+      final outputs = Directory('${state.outputDir.path}/Outputs');
+      if (outputs.existsSync()) outputs.deleteSync(recursive: true);
+      File(outputs.path).createSync();
+      e.verifying!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('errorTitle')), findsOneWidget);
+      expect(find.textContaining(state.outputDir.path), findsNothing);
+      expect(state.history, isEmpty);
+      expect(files(state), isEmpty);
+    });
+
+    for (final (what, setUpEngine) in <(String, void Function(_Engine))>[
+      ('failed', (e) => e.failStatus = CoreStatus.errorIo),
+      ('cancelled', (e) => e.failStatus = CoreStatus.errorCancelled),
+      ('throws', (e) => e.throws = StateError('boom')),
+    ]) {
+      testWidgets('$what: nothing is left behind', (tester) async {
+        final e = _Engine();
+        setUpEngine(e);
+        final state = await makeState(tester, e);
+        await openPreview(tester, state, 100, const ConvertSettings());
+        await tester.tap(convert);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('errorTitle')), findsOneWidget);
+        expect(files(state), isEmpty);
+      });
+    }
+
+    testWidgets('batch: cleared while the second file is verified, third one fails', (tester) async {
+      final e = _Engine();
+      final state = await makeState(tester, e, pro: true);
+      final gates = [Completer<void>(), Completer<void>()];
+      e.verifying = gates[0];
+      await tester.pumpWidget(Stl2StpApp(
+          state: state,
+          homeOverride: const BatchRunningScreen(inputs: [
+            // Two folders, same name: the second must not meet the first one's file either.
+            BatchInput(path: '/tmp/a/x.stl', name: 'x.stl', size: 1, faces: 100),
+            BatchInput(path: '/tmp/b/x.stl', name: 'x.stl', size: 1, faces: 100),
+            BatchInput(path: '/tmp/c/y.stl', name: 'y.stl', size: 1, faces: 100),
+          ], settings: ConvertSettings())));
+      await tester.pump();
+      expect(e.requests, hasLength(1));
+      e.verifying = gates[1];
+      gates[0].complete();
+      await tester.pump();
+      expect((e.requests.length, state.history.length), (2, 1));
+      expect(File(e.requests.last.outputPath).existsSync(), isTrue);
+      state.clearHistory();
+      e.failStatus = CoreStatus.errorFormat;
+      gates[1].complete();
+      await tester.pumpAndSettle();
+      expect(e.requests, hasLength(3));
+      expect(state.history, hasLength(1));
+      expect(File(state.history.single.outputPath).lengthSync(), _stepText.length);
+      expect(files(state), hasLength(1), reason: 'the first was cleared, the third left nothing');
+      expect(state.conversionsToday, 2);
+    });
+
+    testWidgets('closed during a conversion: the next launch removes the leftovers and does not list them',
+        (tester) async {
+      final e = _Engine();
+      var state = await makeState(tester, e);
+      await startVerifying(tester, state, e);
+      state = relaunch(state);
+      expect(state.history, isEmpty, reason: 'never verified');
+      expect(files(state), isEmpty);
+      // Finish the abandoned page so the test can end.
+      e.verifying!.complete();
+      await tester.pumpAndSettle();
     });
   });
 }

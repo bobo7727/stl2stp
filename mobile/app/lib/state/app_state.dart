@@ -38,6 +38,7 @@ class AppState extends ChangeNotifier {
         detectedMemoryBudget = memoryBudgetBytes ?? MemoryBudget.fallbackBytes,
         background = background ?? BackgroundTasks(),
         haptics = haptics ?? Haptics() {
+    _deleteWork(_inProgress); // the app was closed during a conversion
     _history = HistoryStore(File(p.join(outputDir.path, 'history.json')));
     final saved = _history.load();
     history = HistoryStore.matchFiles(saved, _outputs);
@@ -49,7 +50,12 @@ class AppState extends ChangeNotifier {
   final SharedPreferences prefs;
   final Directory outputDir;
   late final HistoryStore _history;
+
+  /// Finished files only. The history, delete and clear work on this folder.
   late final Directory _outputs = Directory(p.join(outputDir.path, 'Outputs'));
+
+  /// One subfolder per running conversion, on the same volume as [_outputs].
+  late final Directory _inProgress = Directory(p.join(outputDir.path, 'InProgress'));
   late List<HistoryEntry> history;
 
   /// Store backend (mock on Linux/desktop, in_app_purchase on iOS).
@@ -192,6 +198,7 @@ class AppState extends ChangeNotifier {
   int? get maxFacesNow => isPro ? null : limits.maxTriangles;
 
   /// The request for converting [info] with [s] under the limits that apply right now.
+  /// Run it with [convert]; its output path is the expected one, not yet reserved.
   ConvertRequest requestFor(MeshInfo info, ConvertSettings s) => ConvertRequest(
         inputPath: info.path,
         outputPath: outputPathFor(info.path, s.format),
@@ -202,16 +209,68 @@ class AppState extends ChangeNotifier {
       );
 
   // ---- outputs & history ----
+  /// Runs [request] on [engine]. Every conversion of the app goes through here.
+  ///
+  /// The engine writes and verifies in a private folder that no history action
+  /// touches. A successful file then gets its name, its place in the outputs and
+  /// its record in one step, whether or not a page still waits for it; the
+  /// result has the final path. In every other case nothing is left behind.
+  Future<ConvertResult> convert(ConvertRequest request,
+      {required void Function(ConvertProgress) onProgress, required CancelToken cancel}) async {
+    Directory? work;
+    try {
+      work = (_inProgress..createSync(recursive: true)).createTempSync();
+      final r = await engine.convert(request.withOutputPath(p.join(work.path, p.basename(request.outputPath))),
+          onProgress: onProgress, cancel: cancel);
+      return r.ok ? _publish(request, r) : r;
+    } on FileSystemException catch (e) {
+      // Without e.path: the message is shown to the user.
+      return ConvertResult(
+          status: CoreStatus.errorIo,
+          outputPath: request.outputPath,
+          message: e.osError?.message ?? e.message,
+          failedStage: Stage.write);
+    } finally {
+      if (work != null) _deleteWork(work);
+    }
+  }
+
+  /// Synchronous on purpose: nothing can delete, clear or take the name in between.
+  ConvertResult _publish(ConvertRequest request, ConvertResult r) {
+    final file = File(r.outputPath);
+    final bytes = file.lengthSync();
+    final path = outputPathFor(request.inputPath, request.settings.format);
+    file.renameSync(path);
+    addHistory(HistoryEntry(
+      outputPath: path,
+      format: request.settings.format,
+      bytes: bytes,
+      time: DateTime.now(),
+      sourceName: p.basename(request.inputPath),
+      settings: request.settings,
+    ));
+    return r.withOutputPath(path);
+  }
+
+  void _deleteWork(Directory dir) {
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } catch (e) {
+      debugPrint('not deleted: $e'); // tried again at the next launch
+    }
+  }
+
+  /// A path in the outputs that no file and no record uses. Records count by
+  /// name, even without their file: deleting one must never hit another file.
   String outputPathFor(String sourcePath, ExportFormat f) {
     final dir = _outputs..createSync(recursive: true);
     final stem = p.basenameWithoutExtension(sourcePath);
-    var candidate = p.join(dir.path, '$stem.${f.extension}');
-    var i = 2;
-    while (File(candidate).existsSync()) {
-      candidate = p.join(dir.path, '$stem ($i).${f.extension}');
-      i++;
+    final recorded = {for (final h in history) h.fileName};
+    var name = '$stem.${f.extension}';
+    for (var i = 2; recorded.contains(name) || File(p.join(dir.path, name)).existsSync(); i++) {
+      name = '$stem ($i).${f.extension}';
     }
-    return candidate;
+    return p.join(dir.path, name);
   }
 
   /// [history] in memory is what the app shows. A failed write (storage full)
@@ -232,7 +291,9 @@ class AppState extends ChangeNotifier {
   }
 
   void deleteHistory(HistoryEntry e, {bool deleteFile = true}) {
-    history = history.where((h) => h.outputPath != e.outputPath).toList();
+    // Already gone (a message or row that was still open): its name may be in use again.
+    if (!history.contains(e)) return;
+    history = history.where((h) => h != e).toList();
     if (deleteFile) {
       try {
         File(e.outputPath).deleteSync();

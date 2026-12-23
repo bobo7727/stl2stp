@@ -17,6 +17,10 @@ class SimpleCancelToken implements CancelToken {
   void dispose() {}
 }
 
+/// The signature of [ConversionEngine.convert].
+typedef ConvertFunction = Future<ConvertResult> Function(ConvertRequest request,
+    {required void Function(ConvertProgress) onProgress, required CancelToken cancel});
+
 /// What the UI needs from the conversion core. Implemented by [FfiEngine]
 /// (real stl2stp-core over dart:ffi), [DemoEngine] (debug, profile, and
 /// explicit test opt-in), and [UnavailableEngine] (a release build whose

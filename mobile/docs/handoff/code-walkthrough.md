@@ -159,7 +159,7 @@
 
 | 文件 | 行数 | 职责 |
 |---|---|---|
-| `state/app_state.dart` | 231 | `AppState extends ChangeNotifier`：引擎、偏好、输出目录、历史、购买、免费额度、估算器、内存守卫；常量 `largeFaces = 200000`、`limitFaces = 2000000`；`outputPathFor()`（`<应用数据>/Outputs/<原名>.step`，重名加 ` (2)`）；`limitFor()`；`recordConversion()`（每日计数）；主题、语言、默认格式/预设/文件信息、内存预算覆盖等设置 |
+| `state/app_state.dart` | 231 | `AppState extends ChangeNotifier`：引擎、偏好、输出目录、历史、购买、免费额度、估算器、内存守卫；常量 `largeFaces = 200000`、`limitFaces = 2000000`；`convert()`（在 `<应用数据>/InProgress/` 里转换和校验，成功后一步移到 `Outputs/` 并写入历史）；`outputPathFor()`（`<应用数据>/Outputs/<原名>.step`，与已有文件或历史记录重名时加 ` (2)`）；`limitFor()`；`recordConversion()`（每日计数）；主题、语言、默认格式/预设/文件信息、内存预算覆盖等设置 |
 | `state/history.dart` | 67 | `HistoryEntry` 和 `HistoryStore`（`history.json`） |
 | `purchase/purchase_service.dart` | 58 | 抽象 `PurchaseService`、`PurchaseConfig`（`proProductId = 'com.stl2stp.app.pro'`）、`ProductInfo`、`PurchaseOutcome` |
 | `purchase/free_tier.dart` | 50 | `FreeTierLimits`（`maxTriangles`、`dailyConversions`、`igesRequiresPro`、`metaRequiresPro`；默认 `none`） |

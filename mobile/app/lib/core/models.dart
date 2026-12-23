@@ -256,12 +256,15 @@ class ConvertRequest {
   /// face count before building CAD. Null = no check.
   final int? memoryBudgetBytes;
 
-  ConvertRequest withMaxFaces(int? limit) => ConvertRequest(
+  ConvertRequest withMaxFaces(int? limit) => _with(outputPath, limit);
+  ConvertRequest withOutputPath(String path) => _with(path, maxFaces);
+
+  ConvertRequest _with(String outputPath, int? maxFaces) => ConvertRequest(
       inputPath: inputPath,
       outputPath: outputPath,
       settings: settings,
       faces: faces,
-      maxFaces: limit,
+      maxFaces: maxFaces,
       memoryBudgetBytes: memoryBudgetBytes);
 
   List<Stage> get stages => [
@@ -302,6 +305,17 @@ class ConvertResult {
   final Stage? failedStage;
 
   bool get ok => !CoreStatus.isError(status);
+
+  ConvertResult withOutputPath(String path) => ConvertResult(
+      status: status,
+      outputPath: path,
+      message: message,
+      topology: topology,
+      verified: verified,
+      facesAfterSimplify: facesAfterSimplify,
+      warnings: warnings,
+      elapsed: elapsed,
+      failedStage: failedStage);
 }
 
 /// Progress report from an engine: current stage and overall 0..1 fraction.

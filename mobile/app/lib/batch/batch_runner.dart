@@ -78,6 +78,7 @@ class BatchSummary {
 /// - Every item gets exactly one terminal state, so the summary total always
 ///   equals the number of selected files.
 class BatchRunner extends ChangeNotifier {
+  /// [convert] replaces the engine's own (the app keeps outputs and history in it).
   BatchRunner({
     required this.engine,
     required List<BatchInput> inputs,
@@ -89,18 +90,21 @@ class BatchRunner extends ChangeNotifier {
     this.isAllowed,
     this.maxFacesNow,
     this.limitFaces = batchLimitFaces,
-  }) : items = [for (final i in inputs) BatchItem(i)];
+    ConvertFunction? convert,
+  })  : _convert = convert ?? engine.convert,
+        items = [for (final i in inputs) BatchItem(i)];
 
   final ConversionEngine engine;
+  final ConvertFunction _convert;
   final List<BatchItem> items;
   final ConvertSettings settings;
   final MemoryGuard memoryGuard;
   final int budgetBytes;
 
-  /// Output path for a source file (must not collide with earlier outputs).
+  /// Expected output path for a source file (must not collide with earlier outputs).
   final String Function(String sourcePath, ExportFormat f) outputPathFor;
 
-  /// Called once for each successfully converted file (history, counters).
+  /// Called once for each successfully converted file (counters).
   final void Function(BatchItem item, ConvertResult result) onFileDone;
 
   /// False when Pro is no longer active. Null = always allowed.
@@ -245,7 +249,7 @@ class BatchRunner extends ChangeNotifier {
       token = _current = engine.newCancelToken();
       ConvertResult r;
       try {
-        r = await engine.convert(request, cancel: token, onProgress: (p) {
+        r = await _convert(request, cancel: token, onProgress: (p) {
           it.stage = p.stage;
           it.progress = p.overall;
           notifyListeners();

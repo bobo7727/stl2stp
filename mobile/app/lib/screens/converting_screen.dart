@@ -8,7 +8,6 @@ import '../core/engine.dart';
 import '../core/models.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
-import '../state/history.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import 'done_screen.dart';
@@ -118,7 +117,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     }
     ConvertResult r;
     try {
-      r = await state.engine.convert(request, cancel: _cancel, onProgress: (pr) {
+      r = await state.convert(request, cancel: _cancel, onProgress: (pr) {
         // Throttle UI updates to ≤ 20 per second.
         final now = DateTime.now();
         if (now.difference(_lastUi).inMilliseconds >= 50 || pr.stage != _progress?.stage) {
@@ -138,18 +137,8 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     }
     var bytes = 0;
     if (r.ok) {
-      // Before the mounted check: a file finished after this page was replaced
-      // (iPad) is still the user's and must be in the history.
       bytes = File(r.outputPath).existsSync() ? File(r.outputPath).lengthSync() : 0;
       state.recordConversion();
-      state.addHistory(HistoryEntry(
-        outputPath: r.outputPath,
-        format: widget.request.settings.format,
-        bytes: bytes,
-        time: DateTime.now(),
-        sourceName: p.basename(widget.request.inputPath),
-        settings: widget.request.settings,
-      ));
     }
     if (!mounted) return;
     final nav = Navigator.of(context);
