@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import 'done_screen.dart';
 import 'error_screen.dart';
 import 'flow.dart';
+import 'paywall_screen.dart';
 import 'preview_screen.dart';
 
 /// Full-screen progress (ui-spec §4.7), not dismissible; cancel asks first (§4.8).
@@ -61,6 +62,8 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // iPad split layout: another file was opened over a running conversion.
+    if (_running) _cancel.cancel();
     _tick?.cancel();
     _endBackgroundTask();
     super.dispose();
@@ -135,6 +138,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
       CoreStatus.errorCancelled when auto != null => ErrorKind.generic,
       CoreStatus.errorCancelled => ErrorKind.cancelled,
       CoreStatus.errorFreeLimit => ErrorKind.freeLimit,
+      CoreStatus.errorBusy => ErrorKind.busy,
       CoreStatus.errorMemory => ErrorKind.memory,
       CoreStatus.errorEmpty => ErrorKind.empty,
       CoreStatus.errorFormat => ErrorKind.format,
@@ -161,8 +165,8 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
                   builder: (_) => PreviewScreen(model: model, initialSettings: settings, forceSimplifyPercent: 50)));
             case ErrorKind.io:
             case ErrorKind.generic:
-              Navigator.of(ctx).pushReplacement(
-                  MaterialPageRoute(builder: (_) => ConvertingScreen(request: widget.request, model: model)));
+            case ErrorKind.busy:
+              _retry(ctx, model, settings);
             default:
               pickStl(ctx).then((path) {
                 if (path != null && ctx.mounted) openModel(ctx, path, replace: true);
@@ -171,6 +175,16 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
         },
       ),
     ));
+  }
+
+  /// Checked like a first start: Pro may have been revoked while the error page
+  /// was open, so neither the old permission nor the old request is reused.
+  static Future<void> _retry(BuildContext ctx, LoadedModel model, ConvertSettings settings) async {
+    final allowed = await ensureAllowed(ctx, model.info.faces, settings);
+    if (allowed == null || !ctx.mounted) return;
+    final request = AppScope.read(ctx).requestFor(model.info, allowed);
+    await Navigator.of(ctx)
+        .pushReplacement(MaterialPageRoute(builder: (_) => ConvertingScreen(request: request, model: model)));
   }
 
   Future<void> _askCancel() async {

@@ -184,6 +184,16 @@ class AppState extends ChangeNotifier {
   /// The limit hit by starting a batch (null for Pro, or when batch is not restricted).
   LimitHit? batchLimit() => isPro ? null : limits.checkBatch();
 
+  /// The request for converting [info] with [s] under the limits that apply right now.
+  ConvertRequest requestFor(MeshInfo info, ConvertSettings s) => ConvertRequest(
+        inputPath: info.path,
+        outputPath: outputPathFor(info.path, s.format),
+        settings: s,
+        faces: info.faces,
+        maxFaces: isPro ? null : limits.maxTriangles,
+        memoryBudgetBytes: memoryBudgetBytes,
+      );
+
   // ---- outputs & history ----
   String outputPathFor(String sourcePath, ExportFormat f) {
     final dir = Directory(p.join(outputDir.path, 'Outputs'))..createSync(recursive: true);

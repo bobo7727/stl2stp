@@ -78,14 +78,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     if (state.limitFor(info.faces, checked) != null) return;
     if (checked != _s) _set(checked);
     state.rememberSettings(_s);
-    final req = ConvertRequest(
-      inputPath: info.path,
-      outputPath: state.outputPathFor(info.path, _s.format),
-      settings: _s,
-      faces: info.faces,
-      maxFaces: state.isPro ? null : state.limits.maxTriangles,
-      memoryBudgetBytes: state.memoryBudgetBytes,
-    );
+    final req = state.requestFor(info, _s);
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => ConvertingScreen(request: req, model: widget.model)));
   }

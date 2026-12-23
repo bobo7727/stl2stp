@@ -28,13 +28,19 @@ class IosStoreService extends PurchaseService implements TipService {
   final _background = StreamController<TipOutcome>.broadcast();
   bool _started = false;
   Future<void> _mirror = Future.value();
+
+  /// Pro right now: the last native answer (the saved cache until the first one).
+  late bool _active = _prefs.getBool(_kPro) ?? false;
+
+  /// What is known to be on disk; null = the last write failed, so write again.
+  late bool? _saved = _prefs.getBool(_kPro);
   ProductInfo? _pro;
   bool _buying = false;
   TipLoad _load = TipLoad.idle;
   List<TipProduct> _products = const [];
 
   @override
-  bool get isPro => _prefs.getBool(_kPro) ?? false;
+  bool get isPro => _active;
   @override
   bool get available => _started;
   @override
@@ -185,14 +191,22 @@ class IosStoreService extends PurchaseService implements TipService {
     if (e['status'] == 'unverified') _background.add(TipOutcome.unverified);
   }
 
-  /// Native answers are written in arrival order through one chain, so a stale
-  /// `true` can never land after a newer `false`.
+  /// A native answer counts at once. It is then saved in arrival order through
+  /// one chain, so a stale `true` can never land after a newer `false`.
   void _applyPro(Map<String, Object?> snap) {
-    final pro = snap['pro'] == true;
-    _mirror = _mirror.then((_) async {
-      if (isPro != pro) await _prefs.setBool(_kPro, pro);
-      notifyListeners();
-    });
+    final pro = _active = snap['pro'] == true;
+    _mirror = _mirror.then((_) => _save(pro));
+    notifyListeners();
+  }
+
+  /// Never throws: a failed write must not stop later answers from being saved.
+  Future<void> _save(bool pro) async {
+    if (_saved == pro) return;
+    try {
+      _saved = await _prefs.setBool(_kPro, pro) ? pro : null;
+    } catch (_) {
+      _saved = null;
+    }
   }
 
   @override

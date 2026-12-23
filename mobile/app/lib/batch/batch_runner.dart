@@ -20,7 +20,7 @@ class BatchInput {
 enum BatchItemState { waiting, running, done, failed, skipped, notRun }
 
 /// Why the queue stopped before every file was handled.
-enum BatchStopReason { cancelled, memory, background, entitlement }
+enum BatchStopReason { cancelled, memory, background, entitlement, cleanup }
 
 /// Mutable per-file status. Every item ends in exactly one terminal state
 /// (done / failed / skipped / notRun); see [BatchRunner].
@@ -258,6 +258,11 @@ class BatchRunner extends ChangeNotifier {
       } else if (r.status == CoreStatus.errorCancelled) {
         // A cancelled file always ends the queue, even if the engine reported it unprompted.
         it.stopReason = _stopReason ??= BatchStopReason.cancelled;
+        _terminal(it, BatchItemState.notRun);
+      } else if (r.status == CoreStatus.errorBusy) {
+        // The previous file's memory was never released: this one was not
+        // started, and neither is any later one.
+        it.stopReason = _stopReason ??= BatchStopReason.cleanup;
         _terminal(it, BatchItemState.notRun);
       } else {
         it.status = r.status;

@@ -163,6 +163,8 @@ S = {
  # ---- free-tier limit on the real mesh ----
  'error.free_limit.title': ('简化后仍超过免费上限', 'Still over the free limit after reducing'),
  'error.free_limit.body': ('减面后模型仍有 {faces} 个面，免费版最多转换 {limit} 个面。没有生成文件。请进一步减少面数，或升级 Pro。', 'After reducing, the model still has {faces} faces. Free conversion covers up to {limit}. No file was written. Reduce further, or get Pro.'),
+ 'error.busy.title': ('上一次转换还在收尾', 'The last conversion is still cleaning up'),
+ 'error.busy.body': ('上一次转换占用的内存还没有释放，这次转换没有开始。请稍等再试；如果一直这样，请关闭 App 后重新打开。', 'Its memory has not been released yet, so this conversion did not start. Wait a moment and try again. If this keeps happening, close the app and open it again.'),
  'error.free_limit.action': ('返回设置', 'Back to Settings'),
  # ---- batch ----
  'batch.entry': ('选择多个文件', 'Select multiple files'),
@@ -198,6 +200,7 @@ S = {
  'batch.stop.cancelled': ('已停止', 'Stopped'),
  'batch.stop.memory': ('系统内存紧张，已停止。', 'Stopped: the system ran low on memory.'),
  'batch.stop.background': ('App 在后台停留太久，已停止。', 'Stopped: the app stayed in the background too long.'),
+ 'batch.stop.cleanup': ('已停止：上一次转换占用的内存没有释放。请关闭 App 后重新打开再试。', 'Stopped: the last conversion did not release its memory. Close the app, open it again and retry.'),
  'batch.stop.entitlement': ('Pro 状态已变化，已停止。', 'Stopped: your Pro status changed.'),
  'batch.summary': ('成功 {done} · 失败 {failed} · 跳过 {skipped} · 未运行 {notRun}', 'Done {done} · Failed {failed} · Skipped {skipped} · Not run {notRun}'),
  'batch.share_all': ('分享全部', 'Share all'),

@@ -9,7 +9,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
-enum ErrorKind { format, empty, tooBig, memory, cancelled, io, generic, freeLimit }
+enum ErrorKind { format, empty, tooBig, memory, cancelled, io, generic, freeLimit, busy }
 
 /// Error / cancelled screens (ui-spec §4.11).
 class ErrorScreen extends StatelessWidget {
@@ -41,13 +41,14 @@ class ErrorScreen extends StatelessWidget {
       ErrorKind.io => (Icons.folder_off_outlined, t.danger, 'io'),
       ErrorKind.generic => (Icons.warning_amber_rounded, t.danger, 'generic'),
       ErrorKind.freeLimit => (Icons.layers_outlined, t.warning, 'free_limit'),
+      ErrorKind.busy => (Icons.hourglass_empty, t.warning, 'busy'),
     };
     final primary = switch (kind) {
       ErrorKind.format || ErrorKind.empty => s.t('error.choose_other'),
       ErrorKind.tooBig => s.t('error.too_big.action'),
       ErrorKind.memory => s.t('error.memory.action'),
       ErrorKind.cancelled => s.t('error.cancelled.action'),
-      ErrorKind.io || ErrorKind.generic => s.t('common.retry'),
+      ErrorKind.io || ErrorKind.generic || ErrorKind.busy => s.t('common.retry'),
       ErrorKind.freeLimit => s.t('error.free_limit.action'),
     };
     final copyDetails = kind == ErrorKind.memory || kind == ErrorKind.generic;

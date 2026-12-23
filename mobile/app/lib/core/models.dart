@@ -23,6 +23,10 @@ abstract final class CoreStatus {
   /// holds the real count.
   static const errorFreeLimit = -100;
 
+  /// Dart-side only: the previous conversion's worker has not exited yet, so its
+  /// native memory may still be in use. The new conversion was not started.
+  static const errorBusy = -101;
+
   static bool isError(int s) => s < 0;
 }
 

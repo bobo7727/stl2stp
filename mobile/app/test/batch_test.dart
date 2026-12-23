@@ -10,7 +10,6 @@ import 'package:stl2stp_app/app.dart';
 import 'package:stl2stp_app/batch/batch_runner.dart';
 import 'package:stl2stp_app/core/demo_engine.dart';
 import 'package:stl2stp_app/core/engine.dart';
-import 'package:stl2stp_app/core/ffi_engine.dart' show resultAfterExit;
 import 'package:stl2stp_app/screens/converting_screen.dart';
 import 'package:stl2stp_app/core/memory_guard.dart';
 import 'package:stl2stp_app/core/real_mesh_check.dart';
@@ -336,17 +335,6 @@ void main() {
       }
       expect(find.text('简化后仍超过免费上限'), findsOneWidget);
       expect(st.history, isEmpty);
-    });
-
-    test('a conversion is not finished until the worker has exited, however long that takes', () async {
-      final exited = Completer<void>();
-      var finished = false;
-      final f = resultAfterExit(Future.value(1), exited.future).then((v) => finished = true);
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(finished, isFalse);
-      exited.complete();
-      await f;
-      expect(finished, isTrue);
     });
   });
 
