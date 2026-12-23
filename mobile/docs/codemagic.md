@@ -12,7 +12,7 @@
 
 `ios-simulator` 和 `ios-store-screenshots` 的模拟器固定为 iOS 26.2（`SIM_IOS`），因为 StoreKit 测试在 26.5 模拟器上无法运行。Xcode 26.6 镜像只预装 26.5，所以第一步会先下载 26.2；下载不到就在编译 OCCT 之前停止。这一步还没有在 Codemagic 上跑过。
 
-`Runner/Info.plist` 设置 `ITSAppUsesNonExemptEncryption` 为 false，声明不使用非豁免加密。`Runner/PrivacyInfo.xcprivacy` 声明不追踪、不收集数据，并声明 UserDefaults（CA92.1）以及沙盒内文件大小/是否存在所使用的文件时间戳 API（C617.1）。营销版本保持 1.0.0；build number 仍来自 Codemagic 的 `PROJECT_BUILD_NUMBER`，不在仓库中写死。
+`Runner/Info.plist` 设置 `ITSAppUsesNonExemptEncryption` 为 false，声明不使用非豁免加密。`Runner/PrivacyInfo.xcprivacy` 声明不追踪、不收集数据，并声明 UserDefaults（CA92.1）以及沙盒内文件大小/是否存在所使用的文件时间戳 API（C617.1）。营销版本保持 1.0.0；build number 是 Codemagic 的 `PROJECT_BUILD_NUMBER` 加 100（见第 4 节）。
 
 ## 1. 连接 GitHub 仓库
 
@@ -22,7 +22,7 @@
 
 ## 2. 准备 App Store Connect
 
-在 Apple Developer/App Store Connect 中确认 Bundle ID 为 `com.stl2stp.stl2stpApp`，并创建对应的 App 记录。记录 App Information 中的 **Apple ID（纯数字）**。如果使用自己的 Bundle ID，先同步修改 Xcode Runner 配置和 codemagic.yaml 中的 bundle_identifier。
+在 Apple Developer/App Store Connect 中确认 Bundle ID 为 `com.stl2stp.stl2stpApp`，并创建对应的 App 记录。如果使用自己的 Bundle ID，先同步修改 Xcode Runner 配置和 codemagic.yaml 中的 bundle_identifier。
 
 创建专用于 CI 的 App Store Connect API Key，按官方要求给予 App Manager 权限。在 Codemagic 的 Apple Developer Portal/App Store Connect 集成中保存 Issuer ID、Key ID 和 .p8，集成名称填写：
 
@@ -32,21 +32,17 @@ stl2stp-app-store-connect
 
 这些私密值只配置在 Codemagic，不写 YAML、不提交 Git、不发到聊天。要求和流程见 [Codemagic 发布文档](https://docs.codemagic.io/yaml-publishing/app-store-connect/)。
 
-## 3. 配置签名身份与环境变量
+## 3. 配置签名身份
 
 在 Codemagic Team settings → codemagic.yaml settings → Code signing identities 中准备匹配 Bundle ID 的 Apple Distribution 证书及 App Store provisioning profile，可通过已连接的 Apple 集成获取/生成，再确认身份可用。YAML 的 ios_signing 按 app_store 类型和 Bundle ID 取这些身份；仅在 YAML 写 bundle_identifier 不代表证书已经准备好。参见 [官方签名说明](https://docs.codemagic.io/yaml-code-signing/signing-ios/)。
 
-创建变量组 `ios_release`，添加：
-
-| 变量 | 值 |
-| --- | --- |
-| APP_STORE_APPLE_ID | 对应 App 的数字 Apple ID；不是 Bundle ID、Apple 账号邮箱或 Team ID |
-
-该组已由 ios-testflight 引用。不要将 Apple API 私钥明文放进这个仓库。
+ios-testflight 不需要额外的变量组。不要将 Apple API 私钥明文放进这个仓库。
 
 ## 4. 执行 TestFlight 工作流
 
-选择 master 的最新提交，手动启动 ios-testflight。它会先运行符号回归与 Flutter 测试，然后构建真实核心、安装 Pods、应用签名配置，使用 Codemagic 跨工作流递增的 PROJECT_BUILD_NUMBER 作为 build number，首次上传也无需历史构建，最后生成 IPA。
+选择 master 的最新提交，手动启动 ios-testflight。它会先运行符号回归与 Flutter 测试，然后构建真实核心、安装 Pods、应用签名配置，最后生成 IPA。
+
+build number = Codemagic 跨工作流递增的 `PROJECT_BUILD_NUMBER` + 100（`BUILD_NUMBER_OFFSET`），第一步和打包步骤的日志都会打印最终的号。原因：App Store Connect 里已有 1.0.0 (17)，新的号必须更大，而换 Codemagic 账号后 `PROJECT_BUILD_NUMBER` 会从头计数。这个偏移量不要调低；再换账号时要调高，保证超过已上传的最大号。
 
 发布前会对归档中的 Runner 执行实际符号检查，确认包含全部 C API（包括 stl2stp_weld_vertices），避免 App 因缺少真实核心符号而退回演示模式。测试失败、依赖构建失败或符号缺失都会停止工作流。
 

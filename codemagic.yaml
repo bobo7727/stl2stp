@@ -120,8 +120,12 @@ workflows:
       flutter: 3.38.7
       xcode: "26.6"
       cocoapods: default
-      groups:
-        - ios_release
+      vars:
+        # App Store Connect already has 1.0.0 (17), and a build number must be higher
+        # than every uploaded one. PROJECT_BUILD_NUMBER starts again at 1 in a new
+        # Codemagic account, so the IPA gets PROJECT_BUILD_NUMBER + this offset.
+        # Never lower it; raise it when the project moves to another account again.
+        BUILD_NUMBER_OFFSET: "100"
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.stl2stp.stl2stpApp
@@ -134,10 +138,9 @@ workflows:
         script: |
           #!/usr/bin/env bash
           set -euo pipefail
-          : "${APP_STORE_APPLE_ID:?Set the numeric Apple ID in the ios_release variable group}"
-          [[ "$APP_STORE_APPLE_ID" =~ ^[0-9]+$ ]] || { echo 'APP_STORE_APPLE_ID must be numeric' >&2; exit 1; }
           : "${PROJECT_BUILD_NUMBER:?Codemagic must provide PROJECT_BUILD_NUMBER}"
           [[ "$PROJECT_BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo 'PROJECT_BUILD_NUMBER must be a positive integer' >&2; exit 1; }
+          echo "IPA build number: $((PROJECT_BUILD_NUMBER + BUILD_NUMBER_OFFSET)) (PROJECT_BUILD_NUMBER $PROJECT_BUILD_NUMBER + $BUILD_NUMBER_OFFSET)"
           for tool in cmake ninja; do command -v "$tool" >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"; done
           git log -1 --format="Build commit: %H %s"
           flutter --version
@@ -170,8 +173,9 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           # This counter also exists before the first App Store Connect upload.
-          echo "Building IPA with Codemagic project build number: $PROJECT_BUILD_NUMBER"
-          flutter build ipa --release --build-number="$PROJECT_BUILD_NUMBER" \
+          BUILD_NUMBER=$((PROJECT_BUILD_NUMBER + BUILD_NUMBER_OFFSET))
+          echo "Building IPA with build number: $BUILD_NUMBER"
+          flutter build ipa --release --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
           python3 tool/ios/check_ios_binary.py build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Runner
     artifacts:
