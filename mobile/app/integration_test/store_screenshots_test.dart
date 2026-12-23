@@ -117,6 +117,11 @@ void main() {
 
   Finder options() => find.descendant(of: find.byType(PreviewScreen), matching: find.byType(ListView)).last;
 
+  /// Inside the switch only: on iPad the history beside it has "STEP" badges too,
+  /// and tapping one opens a share sheet.
+  Finder format(String name) =>
+      find.descendant(of: find.byKey(const Key('formatSegment')), matching: find.text(name));
+
   Future<void> convertToStep(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('convertButton')));
     await _until(tester,
@@ -167,7 +172,7 @@ void main() {
 
       await openSample(tester);
       await tester.dragUntilVisible(find.byKey(const Key('formatSegment')), options(), const Offset(0, -150));
-      await tester.tap(find.text('IGES').first);
+      await tester.tap(format('IGES'));
       await _settle(tester);
       await _tap(tester, 'convertButton');
       await _untilKey(tester, 'proTitle');
@@ -187,14 +192,16 @@ void main() {
   testWidgets('store: share sheet over the result', (tester) async {
     await openSample(tester);
     await tester.dragUntilVisible(find.byKey(const Key('formatSegment')), options(), const Offset(0, -150));
-    await tester.tap(find.text('STEP').first);
+    await tester.tap(format('STEP'));
     await _settle(tester);
     await convertToStep(tester);
     await _settle(tester);
+    final shown = File('$_dir/share-shown');
+    expect(shown.existsSync(), isFalse, reason: 'a share sheet was already open');
     await tester.tap(find.byKey(const Key('shareButton')));
     // The app reports a failed share in a snackbar; the XCTest sees the system sheet.
     final failed = find.byType(SnackBar);
-    await _until(tester, () => failed.evaluate().isNotEmpty || File('$_dir/share-shown').existsSync(), 'the share sheet');
+    await _until(tester, () => failed.evaluate().isNotEmpty || shown.existsSync(), 'the share sheet');
     expect(failed, findsNothing, reason: 'sharing failed');
     await _settle(tester, 50);
     expect(failed, findsNothing, reason: 'sharing failed');
