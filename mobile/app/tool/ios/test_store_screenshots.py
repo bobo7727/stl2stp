@@ -86,6 +86,7 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.log = self.root / "calls.jsonl"
         self.env = dict(os.environ, SHOTS=str(self.root / "shots"), MOCK_LOG=str(self.log),
                         MOCK_DEVICES=json.dumps(DEVICES))
+        self.env.pop("SIM_IOS", None)  # the workflow sets it for the real run
         self.env["PATH"] = str(tools) + os.pathsep + self.env["PATH"]
         self.out = self.app / "build/store-screenshots"
 
