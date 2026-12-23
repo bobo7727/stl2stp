@@ -113,7 +113,7 @@ STL ──读取/精确去重──► Mesh ──(焊接)──(QEM 减面)─�
 
 - CLI `convert` 和 App（STEP 且开了“导出后校验”）在写完后用 `stl2stp_read_step` 回读。
 - App 的判定：回读成功 && faces > 0 && (solids ≥ 1 或核心库已经报告 NOT_SOLID)。
-- 校验约占 STEP 总耗时的一半（≈0.18 s/MB）。IGES 不校验。
+- 校验约占 STEP 总耗时的一半（≈0.43 s/MB，按 2026-12-23 的文件大小）。IGES 不校验。
 - 回读成功 ≠ 所有 CAD 软件都能正确打开；外部验证见 [validation.md](validation.md)。
 
 ## 11. 已知的 OCCT 8.0.1 限制

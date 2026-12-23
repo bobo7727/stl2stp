@@ -41,8 +41,8 @@
 F（写出的 CAD 面数）= f（减面后的三角形数）；合并共面时 ≈ 平面数 × √(f/n)（平面数由 Dart 端 PlaneCounter 统计）
 用时 = base + exportPerFace·F (+ mergePerTriangle·f 若合并) ；缝合 ×sewingFactor
       + verifyPerMB·输出MB（STEP 且校验）+ simplifyPerTriangle·n（减面）；整体 ×deviceFactor
-大小 = headerBytes + 每面字节·F；缝合 ×1.05；合并后的多边形面 ×1.3；合并后面数 < 5% 三角形数（平板/方块）时 ×0.6
-范围：用时 ×[modelLo·deviceLo, modelHi·deviceHi]；大小 ×[0.9, 1.1]；合并时面数取 0.7–1.4 倍；平面数未知时 2%–100%
+大小 = headerBytes + 每面字节·F；缝合 ×0.99；合并后的多边形面 ×1.3；合并后面数 < 5% 三角形数（平板/方块）时 ×0.6
+范围：用时 ×[modelLo·deviceLo, modelHi·deviceHi]；大小 ×[0.88, 1.1]；合并时面数取 0.7–1.4 倍；平面数未知时 2%–100%
 ```
 
 | 系数（`Coefficients.calibrated`） | 值 | 来源 |
@@ -51,13 +51,13 @@ F（写出的 CAD 面数）= f（减面后的三角形数）；合并共面时 �
 | `exportPerFace` | 0.33 ms/面 | 同上 |
 | `mergePerTriangle` | 0.34 ms/三角形 | 同上 |
 | `sewingFactor` | 1.25 | 同上（实测慢 20–25%） |
-| `verifyPerMB` | 0.18 s/MB | 回读耗时 |
+| `verifyPerMB` | 0.43 s/MB | 回读耗时（0.18 按新的文件大小换算） |
 | `simplifyPerTriangle` | 6e-6 s | calib2.csv |
-| `headerBytes` | 8000 B | |
-| `stepBytesPerFace` / `igesBytesPerFace` | 2400 / 1870 B | |
-| `mergedFaceBytesFactor` / `sewingBytesFactor` / `planarFaceBytesFactor` | 1.3 / 1.05 / 0.6 | |
+| `headerBytes` | 3000 B | sizes.csv（2026-12-23） |
+| `stepBytesPerFace` / `igesBytesPerFace` | 1010 / 1960 B | sizes.csv（2026-12-23，STEP 已不写 pcurve） |
+| `mergedFaceBytesFactor` / `sewingBytesFactor` / `planarFaceBytesFactor` | 1.3 / 0.99 / 0.6 | |
 | `modelLo` / `modelHi` | 0.75 / 1.35 | 覆盖空闲机测量的散布 |
-| `sizeLo` / `sizeHi` | 0.9 / 1.1 | |
+| `sizeLo` / `sizeHi` | 0.88 / 1.1 | |
 | `Estimator.deviceFactor` | 1.0（默认） | 手机未标定 |
 | `deviceLo` / `deviceHi` | 0.75 / 1.5 | 覆盖“机器忙”时测得的慢 1.1–1.9 倍 |
 
