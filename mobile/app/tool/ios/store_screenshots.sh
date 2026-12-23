@@ -9,6 +9,10 @@
 #   build/store-screenshots/ipad-2064x2752/*.png    store pages 1-4
 #   build/store-screenshots/logs/                   xcodebuild logs and the Dart result
 #
+# SIM_IOS=26.2 picks that iOS runtime instead of the newest one. The iOS 26.5
+# simulator rejects every SKTestSession setting when xcodebuild runs from the
+# command line (SKInternalErrorDomain Code=3), so a test purchase never returns.
+#
 # How it works: the app is built with integration_test/store_screenshots_test.dart
 # as entry point. That test drives the real pages and drops <name>.request into
 # $SHOTS; this script answers with a real simulator screenshot.
@@ -33,22 +37,25 @@ stop_server() {
 }
 trap 'stop_server; rm -rf "$SHOTS"' EXIT
 
-# First model name that exists, on the newest iOS runtime that has it.
+# First model name that exists, on SIM_IOS or else the newest iOS runtime that has it.
 find_simulator() {
   xcrun simctl list devices available -j | python3 -c '
-import json, re, sys
+import json, os, re, sys
+wanted = os.environ.get("SIM_IOS", "")
 devices = json.load(sys.stdin)["devices"]
 found = []
 for runtime, entries in devices.items():
     if "SimRuntime.iOS" not in runtime:
         continue
     version = [int(n) for n in re.findall("[0-9]+", runtime.rsplit("iOS", 1)[-1])]
+    if wanted and version[:2] != [int(n) for n in wanted.split(".")][:2]:
+        continue
     for d in entries:
         for rank, prefix in enumerate(sys.argv[1:]):
             if d["name"].startswith(prefix):
                 found.append((version, -rank, d["udid"], d["name"]))
 if not found:
-    sys.exit("No simulator named " + " / ".join(sys.argv[1:]))
+    sys.exit("No simulator named " + " / ".join(sys.argv[1:]) + (" on iOS " + wanted if wanted else ""))
 best = max(found)
 print(best[2])
 print("Using", best[3], best[2], "iOS", ".".join(map(str, best[0])), file=sys.stderr)
@@ -79,13 +86,15 @@ serve_requests() {
   done
 }
 
-xcode_test() { # udid log selection...
-  local udid="$1" log="$2"
-  shift 2
+xcode_test() { # udid log seconds-per-test selection...
+  local udid="$1" log="$2" limit="$3"
+  shift 3
   # Parallel testing would run on cloned simulators, not on the one we photograph.
   xcodebuild test-without-building -workspace ios/Runner.xcworkspace -scheme Runner \
     -configuration Debug -sdk iphonesimulator -destination "id=$udid" -derivedDataPath "$DERIVED" \
-    -parallel-testing-enabled NO -testLanguage en -testRegion US "$@" >"$LOGS/$log" 2>&1 </dev/null
+    -parallel-testing-enabled NO -test-timeouts-enabled YES \
+    -default-test-execution-time-allowance "$limit" -maximum-test-execution-time-allowance "$limit" \
+    -testLanguage en -testRegion US "$@" >"$LOGS/$log" 2>&1 </dev/null
 }
 
 show_failure() {
@@ -107,7 +116,7 @@ take_screenshots() { # folder width height udid mode
     serve_requests "$udid" "$OUT/$folder" &
     server=$!
     ok=1
-    xcode_test "$udid" "$folder-attempt$attempt.log" -only-testing:RunnerTests/StoreScreenshotsTests || ok=0
+    xcode_test "$udid" "$folder-attempt$attempt.log" 1800 -only-testing:RunnerTests/StoreScreenshotsTests || ok=0
     stop_server
     cp "$SHOTS/result.txt" "$LOGS/$folder-attempt$attempt-result.txt" 2>/dev/null || true
     for name in $names; do
@@ -139,7 +148,7 @@ failed=""
 rm -rf "$SHOTS"  # no "enabled" file: the Dart side stays idle and the screenshot test is skipped
 boot "$iphone"
 echo "RunnerTests..."
-xcode_test "$iphone" runner-tests.log -only-testing:RunnerTests ||
+xcode_test "$iphone" runner-tests.log 120 -only-testing:RunnerTests ||
   { failed="$failed RunnerTests"; show_failure runner-tests.log; }
 grep -E "Executed [0-9]+ test|Test Suite 'All tests'|Test run with" "$LOGS/runner-tests.log" || true
 

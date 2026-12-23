@@ -26,6 +26,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       FLUTTER_VERSION: 3.38.7
+      SIM_IOS: "26.2" # StoreKit tests cannot run on the iOS 26.5 simulator, see store_screenshots.sh
     defaults:
       run:
         shell: bash

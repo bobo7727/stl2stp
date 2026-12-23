@@ -18,6 +18,8 @@ import unittest
 
 DEVICES = {"devices": {
     "com.apple.CoreSimulator.SimRuntime.iOS-18-6": [{"name": "iPhone 16 Pro Max", "udid": "OLD"}],
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-2": [
+        {"name": "iPhone 17 Pro Max", "udid": "PHONE262"}, {"name": "iPad Pro 13-inch (M5)", "udid": "PAD262"}],
     "com.apple.CoreSimulator.SimRuntime.iOS-26-5": [
         {"name": "iPhone 17 Pro", "udid": "SMALL"}, {"name": "iPhone 17 Pro Max", "udid": "PHONE"},
         {"name": "iPad Air 13-inch (M4)", "udid": "AIR"}, {"name": "iPad Pro 13-inch (M5)", "udid": "PAD"}],
@@ -125,6 +127,7 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.assertEqual(len(self.logged_runs()), 3)  # RunnerTests, iPhone pictures, iPad pictures
         for args in self.logged_runs():
             self.assertEqual(args[args.index("-parallel-testing-enabled") + 1], "NO")
+            self.assertEqual(args[args.index("-test-timeouts-enabled") + 1], "YES")
         sizes = [args[-args[::-1].index("tool/ios/finish_screenshots.swift"):][:2]
                  for name, args in self.calls if name == "xcrun" and "swift" in args]
         self.assertEqual(sizes, [["1320", "2868"], ["2064", "2752"]])
@@ -147,6 +150,16 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("Missing ipad-2064x2752/en-04-share.png", run.stdout)
         self.assertEqual(len(self.pictures("ipad-2064x2752")), 6)
+
+    def test_sim_ios_picks_that_runtime(self):
+        run = self.run_script(SIM_IOS="26.2")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual((self.out / "iphone-1320x2868/en-01-result.png").read_bytes(), b"png PHONE262")
+        self.assertEqual((self.out / "ipad-2064x2752/en-01-result.png").read_bytes(), b"png PAD262")
+        self.log.unlink()
+        run = self.run_script(SIM_IOS="26.3")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("on iOS 26.3", run.stderr)
 
     def test_no_matching_simulator_stops_before_the_build(self):
         run = self.run_script(MOCK_DEVICES=json.dumps({"devices": {}}))
