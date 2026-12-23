@@ -135,36 +135,41 @@ class _PreviewScreenState extends State<PreviewScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [viewer, const SizedBox(height: 12), ...stats, ...options],
             ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(color: t.bg, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // Wrap: with large text the note moves below instead of overflowing.
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  Text(
-                    s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
-                    key: const Key('estimateLine'),
-                    style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
-                  ),
-                  Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
-                ],
+      // The colour goes under the home indicator too: list tiles paint on the
+      // page itself and would otherwise show below the button.
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(color: t.bg, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Wrap: with large text the note moves below instead of overflowing.
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
+                      key: const Key('estimateLine'),
+                      style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
+                    ),
+                    Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              key: const Key('convertButton'),
-              onPressed: _convert,
-              icon: const Icon(Icons.bolt),
-              label: Text(s.t('convert.button', {'fmt': _s.format.label})),
-            ),
-          ]),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('convertButton'),
+                onPressed: _convert,
+                icon: const Icon(Icons.bolt),
+                label: Text(s.t('convert.button', {'fmt': _s.format.label})),
+              ),
+            ]),
+          ),
         ),
       ),
     );

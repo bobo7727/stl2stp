@@ -322,13 +322,18 @@ void main() {
       await S.preload();
       SharedPreferences.setMockInitialValues({'onboardingSeen': true, 'language': 'zh'});
       final prefs = await SharedPreferences.getInstance();
-      final st = AppState(engine: DemoEngine(stepDelay: Duration.zero), prefs: prefs, outputDir: out);
+      // The engine counts the real mesh: a header can promise fewer faces.
+      final st = AppState(
+          engine: DemoEngine(stepDelay: Duration.zero, failWith: CoreStatus.errorFreeLimit),
+          prefs: prefs,
+          outputDir: out,
+          limits: FreeTierLimits.release);
       final model = LoadedModel(
           const MeshInfo(
               path: 'x', fileName: 'x.stl', fileSize: 1, faces: 100, vertices: 1, edges: 1, min: [0, 0, 0], max: [1, 1, 1], isAscii: false),
           null);
       final req = ConvertRequest(
-          inputPath: 'x', outputPath: '${out.path}/o.step', settings: const ConvertSettings(), faces: 100, maxFaces: 40);
+          inputPath: 'x', outputPath: '${out.path}/o.step', settings: const ConvertSettings(), faces: 100);
       await tester.pumpWidget(Stl2StpApp(state: st, homeOverride: ConvertingScreen(request: req, model: model)));
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));

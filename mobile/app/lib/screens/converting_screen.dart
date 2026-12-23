@@ -106,9 +106,9 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
   }
 
   Future<void> _run(AppState state) async {
-    // Pro may have been revoked since the request was made: neither start a
-    // paid conversion nor keep a "no limit" from before.
-    final request = widget.request.withMaxFaces(state.maxFacesNow ?? widget.request.maxFaces);
+    // Pro may have been revoked or bought since the request was made: what
+    // applies now decides, not what applied then.
+    final request = widget.request.withMaxFaces(state.maxFacesNow);
     if (state.limitFor(request.faces, request.settings) != null) {
       _stopped();
       if (!mounted) return;

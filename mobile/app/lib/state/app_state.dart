@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +39,9 @@ class AppState extends ChangeNotifier {
         background = background ?? BackgroundTasks(),
         haptics = haptics ?? Haptics() {
     _history = HistoryStore(File(p.join(outputDir.path, 'history.json')));
-    history = _history.load();
+    final saved = _history.load();
+    history = HistoryStore.matchFiles(saved, _outputs);
+    if (!listEquals(history, saved)) _saveHistory();
     this.purchase.addListener(notifyListeners);
   }
 
@@ -46,6 +49,7 @@ class AppState extends ChangeNotifier {
   final SharedPreferences prefs;
   final Directory outputDir;
   late final HistoryStore _history;
+  late final Directory _outputs = Directory(p.join(outputDir.path, 'Outputs'));
   late List<HistoryEntry> history;
 
   /// Store backend (mock on Linux/desktop, in_app_purchase on iOS).
@@ -199,7 +203,7 @@ class AppState extends ChangeNotifier {
 
   // ---- outputs & history ----
   String outputPathFor(String sourcePath, ExportFormat f) {
-    final dir = Directory(p.join(outputDir.path, 'Outputs'))..createSync(recursive: true);
+    final dir = _outputs..createSync(recursive: true);
     final stem = p.basenameWithoutExtension(sourcePath);
     var candidate = p.join(dir.path, '$stem.${f.extension}');
     var i = 2;
@@ -220,8 +224,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// One record per file: an old one for the same path describes a file that is gone.
   void addHistory(HistoryEntry e) {
-    history = [e, ...history].take(HistoryStore.maxEntries).toList();
+    history = [e, ...history.where((h) => h.outputPath != e.outputPath)].take(HistoryStore.maxEntries).toList();
     _saveHistory();
     notifyListeners();
   }
@@ -238,7 +243,8 @@ class AppState extends ChangeNotifier {
   }
 
   void clearHistory() {
-    for (final e in history) {
+    // Also the files beyond the record limit: they would come back at the next launch.
+    for (final e in [...history, ...HistoryStore.finishedFiles(_outputs)]) {
       try {
         File(e.outputPath).deleteSync();
       } catch (_) {}

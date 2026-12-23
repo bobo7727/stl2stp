@@ -32,6 +32,9 @@ class IosStoreService extends PurchaseService implements TipService {
   /// StoreKit has answered at least once since launch.
   bool _confirmed = false;
   Future<void>? _starting;
+
+  /// One wait for StoreKit has run out since launch: nobody waits again.
+  bool _waitedOut = false;
   Future<void> _mirror = Future.value();
 
   /// Pro right now: the last native answer (the saved cache until the first one).
@@ -68,8 +71,17 @@ class IosStoreService extends PurchaseService implements TipService {
     await loadProducts();
   }
 
-  /// One native `start` at a time; callers meanwhile share it.
-  Future<void> _start() => _starting ??= _callStart().whenComplete(() => _starting = null);
+  /// StoreKit reads entitlements on the device, so an answer is normally immediate.
+  static const _startLimit = Duration(seconds: 5);
+
+  /// Restoring may ask for the Apple Account password.
+  static const _restoreLimit = Duration(seconds: 60);
+
+  /// Callers share one `start`, for a limited time: after that the next call
+  /// asks again. An answer that comes late is still applied.
+  Future<void> _start() => _starting ??= _callStart()
+      .timeout(_startLimit, onTimeout: () => _waitedOut = true)
+      .whenComplete(() => _starting = null);
 
   Future<void> _callStart() async {
     _sub ??= _events.receiveBroadcastStream().listen(_onEvent, onError: (Object _) {});
@@ -82,12 +94,11 @@ class IosStoreService extends PurchaseService implements TipService {
     }
   }
 
-  /// StoreKit reads entitlements on the device, so this is normally immediate.
-  static const _confirmLimit = Duration(seconds: 5);
-
   @override
   Future<void> confirmEntitlement() async {
-    if (!_confirmed) await _start().timeout(_confirmLimit, onTimeout: () {});
+    if (_confirmed) return;
+    final answer = _start();
+    if (!_waitedOut) await answer;
   }
 
   @override
@@ -149,7 +160,7 @@ class IosStoreService extends PurchaseService implements TipService {
 
   @override
   Future<PurchaseResult> buyPro() async {
-    if (!_started) await init();
+    if (_pro == null) await init();
     if (_pro == null) return const PurchaseResult(PurchaseOutcome.unavailable);
     if (_buying) return const PurchaseResult(PurchaseOutcome.busy);
     _buying = true;
@@ -177,10 +188,15 @@ class IosStoreService extends PurchaseService implements TipService {
 
   /// Explicit restore: sync with the App Store, then Apple's entitlements decide.
   /// Success with no entitlement turns the cache off; a failed sync leaves it alone.
+  /// Always ends: does not depend on `start`, and an answer after the limit still counts.
   @override
-  Future<PurchaseResult> restore() async {
-    if (!_started) await init();
-    if (!_started) return const PurchaseResult(PurchaseOutcome.unavailable);
+  Future<PurchaseResult> restore() {
+    if (!_started) unawaited(_start()); // also listens for native events
+    return _callRestore()
+        .timeout(_restoreLimit, onTimeout: () => const PurchaseResult(PurchaseOutcome.unavailable));
+  }
+
+  Future<PurchaseResult> _callRestore() async {
     try {
       final r = await _method.invokeMapMethod<String, Object?>('restore');
       if (r?['outcome'] == 'failed') return PurchaseResult(PurchaseOutcome.failed, r?['message'] as String?);
@@ -188,6 +204,8 @@ class IosStoreService extends PurchaseService implements TipService {
       await _mirror;
       if (r?['outcome'] != 'restored') return const PurchaseResult(PurchaseOutcome.nothingToRestore);
       return PurchaseResult(isPro ? PurchaseOutcome.restored : PurchaseOutcome.notActive);
+    } on MissingPluginException {
+      return const PurchaseResult(PurchaseOutcome.unavailable);
     } catch (e) {
       return PurchaseResult(PurchaseOutcome.failed, '$e');
     }
@@ -197,7 +215,7 @@ class IosStoreService extends PurchaseService implements TipService {
   /// A failure leaves the cache untouched.
   @override
   Future<void> refresh() async {
-    if (!_started) return;
+    if (!_started) return _start();
     try {
       final snap = await _method.invokeMapMethod<String, Object?>('refresh');
       if (snap != null) _applyPro(snap);

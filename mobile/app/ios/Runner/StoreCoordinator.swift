@@ -14,6 +14,13 @@ import StoreKit
 actor StoreCoordinator {
   static let shared = StoreCoordinator()
 
+  /// Reads the Pro entitlement; replaced only in tests.
+  private let readPro: @Sendable () async -> Bool
+
+  init(readPro: @escaping @Sendable () async -> Bool = { await StoreCoordinator.isEntitledToPro() }) {
+    self.readPro = readPro
+  }
+
   static let proID = "com.stl2stp.app.pro"
   /// Only the first-release tip is queried and shown. Replay handles every id
   /// here so an unfinished transaction is never left hanging.
@@ -23,7 +30,8 @@ actor StoreCoordinator {
   private var buying = false
   /// Last computed Pro entitlement.
   private var proActive = false
-  private var recomputing: Task<Void, Never>?
+  private var readsStarted = 0
+  private var newestRead = 0
   private var handledTips = Set<String>()
   private var announcedUnverified = Set<UInt64>()
   private var updatesTask: Task<Void, Never>?
@@ -93,20 +101,21 @@ actor StoreCoordinator {
 
   private func proEvent() -> [String: Any] { ["type": "pro", "pro": proActive] }
 
-  /// One at a time and in order, so a slower, older reading can never replace
-  /// a newer one (a purchase, an update and a foreground refresh may overlap).
+  /// Readings may overlap (a purchase, an update, a foreground refresh). A slower,
+  /// older one never replaces a newer one, and one that hangs blocks nobody else.
   private func recomputePro() async {
-    let previous = recomputing
-    let current = Task {
-      await previous?.value
-      await self.readEntitlements()
-    }
-    recomputing = current
-    await current.value
+    readsStarted += 1
+    let read = readsStarted
+    let active = await readPro()
+    guard read > newestRead else { return }
+    newestRead = read
+    let changed = active != proActive
+    proActive = active
+    if changed { emit(proEvent()) }
   }
 
   /// currentEntitlements is the single source of truth for Pro.
-  private func readEntitlements() async {
+  static func isEntitledToPro() async -> Bool {
     var active = false
     for await result in Transaction.currentEntitlements {
       guard case .verified(let t) = result,
@@ -116,9 +125,7 @@ actor StoreCoordinator {
       else { continue }
       active = true
     }
-    let changed = active != proActive
-    proActive = active
-    if changed { emit(proEvent()) }
+    return active
   }
 
   func buyTip(productId: String) async -> [String: Any] {

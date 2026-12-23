@@ -60,6 +60,64 @@ class HistoryStore {
     }
   }
 
+  /// [saved] made to agree with the files in [outputs]: a record follows its file
+  /// when the app container moved (iOS update), only the newest record per path
+  /// stays, and finished files without a record (the list could not be written)
+  /// get one. Returns the same entries when nothing had to change.
+  static List<HistoryEntry> matchFiles(List<HistoryEntry> saved, Directory outputs) {
+    final byPath = <String, HistoryEntry>{};
+    for (final e in saved) {
+      final here = p.join(outputs.path, p.basename(e.outputPath));
+      final moved = e.outputPath != here && !e.exists && File(here).existsSync();
+      final entry = moved ? HistoryEntry.fromJson({...e.toJson(), 'outputPath': here}) : e;
+      byPath.putIfAbsent(entry.outputPath, () => entry);
+    }
+    final found = [
+      for (final e in finishedFiles(outputs))
+        if (!byPath.containsKey(e.outputPath)) e,
+    ];
+    if (found.isEmpty) return byPath.values.toList();
+    return ([...byPath.values, ...found]..sort((a, b) => b.time.compareTo(a.time))).take(maxEntries).toList();
+  }
+
+  /// A record for every complete STEP/IGES file directly in [outputs]. The core
+  /// writes in a temporary folder beside it and renames, so that is normally all
+  /// of them; the end marker rules out anything cut short.
+  static List<HistoryEntry> finishedFiles(Directory outputs) {
+    try {
+      return [
+        for (final f in outputs.listSync(followLinks: false).whereType<File>())
+          for (final format in ExportFormat.values)
+            if (p.extension(f.path) == '.${format.extension}' && _isComplete(f, format))
+              HistoryEntry(
+                  outputPath: f.path,
+                  format: format,
+                  bytes: f.lengthSync(),
+                  time: f.lastModifiedSync(),
+                  sourceName: '${p.basenameWithoutExtension(f.path)}.stl',
+                  settings: ConvertSettings(format: format)),
+      ];
+    } on FileSystemException {
+      return [];
+    }
+  }
+
+  static bool _isComplete(File f, ExportFormat format) {
+    final raf = f.openSync();
+    try {
+      final size = raf.lengthSync();
+      raf.setPositionSync(size > 200 ? size - 200 : 0);
+      final tail = latin1.decode(raf.readSync(200)).trimRight();
+      return switch (format) {
+        ExportFormat.step => tail.endsWith('END-ISO-10303-21;'),
+        // The last 80-column line of an IGES file is its one T(erminate) record (OCCT: T0000001).
+        ExportFormat.iges => RegExp(r'T[ 0]{6}1$').hasMatch(tail),
+      };
+    } finally {
+      raf.closeSync();
+    }
+  }
+
   /// Written beside the old file and then swapped in, so a failed write (storage
   /// full) never destroys the list already saved. Throws when it cannot be written.
   void save(List<HistoryEntry> entries) {

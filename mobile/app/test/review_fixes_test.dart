@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stl2stp_app/app.dart';
@@ -346,6 +347,231 @@ void main() {
           const ConvertResult(
               status: 3, outputPath: '/o/a.igs', topology: Topology(faces: 10), warnings: [CoreStatus.warningNotSolid]));
       expect(find.textContaining('surfaces'), findsOneWidget);
+    });
+  });
+
+  group('7. nothing scrolls through under the bottom button', () {
+    /// Colours of the home-indicator area (34 pt below the bar) on an iPhone.
+    Future<Set<int>> bottomColours(WidgetTester tester) async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+      final colours = <int>{};
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final px = (await image.toByteData())!.buffer.asUint32List();
+        for (var y = image.height - 30; y < image.height; y++) {
+          colours.addAll(px.sublist(y * image.width, (y + 1) * image.width));
+        }
+      });
+      return colours;
+    }
+
+    void iPhone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(440, 956);
+      tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(top: 62, bottom: 34);
+    }
+
+    testWidgets('preview with the advanced settings open', (tester) async {
+      final state = await makeState(tester, _Engine());
+      iPhone(tester);
+      await openPreview(tester, state, 100, const ConvertSettings());
+      final list = find.byType(ListView).last;
+      await tester.dragUntilVisible(find.byKey(const Key('advancedToggle')), list, const Offset(0, -100));
+      await tester.tap(find.byKey(const Key('advancedToggle')));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 12; i++) {
+        expect(await bottomColours(tester), hasLength(1), reason: 'scroll step $i');
+        await tester.drag(list, const Offset(0, -60));
+        await tester.pump();
+      }
+    });
+
+    testWidgets('batch setup with a long list', (tester) async {
+      final state = await makeState(tester, _Engine());
+      iPhone(tester);
+      final paths = [
+        for (var i = 0; i < 15; i++) (File('${state.outputDir.path}/$i.stl')..writeAsStringSync('$i')).path,
+      ];
+      await tester.pumpWidget(Stl2StpApp(state: state, homeOverride: BatchScreen(paths: paths)));
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView).last;
+      for (var i = 0; i < 12; i++) {
+        expect(await bottomColours(tester), hasLength(1), reason: 'scroll step $i');
+        await tester.drag(list, const Offset(0, -60));
+        await tester.pump();
+      }
+    });
+  });
+
+  group('8. StoreKit that does not answer', () {
+    late FakeNative native;
+    late SharedPreferences p;
+    IosStoreService open(WidgetTester tester) {
+      final store = IosStoreService(p);
+      addTearDown(store.dispose);
+      addTearDown(native.dispose);
+      return store;
+    }
+
+    Future<void> setUpStore({bool cached = false}) async {
+      native = FakeNative()..startGate = Completer();
+      SharedPreferences.setMockInitialValues({if (cached) 'store.proActive': true});
+      p = await SharedPreferences.getInstance();
+    }
+
+    int starts() => native.calls.where((c) => c.method == 'start').length;
+
+    testWidgets('restore works although start never came back', (tester) async {
+      await setUpStore();
+      final store = open(tester);
+      unawaited(store.init());
+      await tester.pump(const Duration(seconds: 6));
+      native.restoreReply = {'outcome': 'restored', 'pro': true};
+      PurchaseResult? r;
+      unawaited(store.restore().then((v) => r = v));
+      await tester.pump(const Duration(seconds: 6));
+      expect((r?.outcome, store.isPro), (PurchaseOutcome.restored, true));
+    });
+
+    testWidgets('restore that hangs ends with a message; a late answer still counts', (tester) async {
+      await setUpStore();
+      native
+        ..startGate = null
+        ..restoreGate = Completer()
+        ..restoreReply = {'outcome': 'restored', 'pro': true};
+      final store = open(tester);
+      await store.init();
+      PurchaseResult? r;
+      unawaited(store.restore().then((v) => r = v));
+      await tester.pump(const Duration(seconds: 61));
+      expect(r?.outcome, PurchaseOutcome.unavailable);
+      expect(store.isPro, isFalse);
+      native.restoreGate!.complete();
+      await tester.pump();
+      expect(store.isPro, isTrue);
+    });
+
+    testWidgets('coming back to the foreground asks again', (tester) async {
+      await setUpStore();
+      final store = open(tester);
+      unawaited(store.init());
+      await tester.pump(const Duration(seconds: 6));
+      native
+        ..startGate = null
+        ..startReply = {'type': 'pro', 'pro': true};
+      unawaited(store.refresh());
+      await tester.pump(const Duration(seconds: 6));
+      expect(store.isPro, isTrue);
+    });
+
+    testWidgets('only the first conversion waits; later ones go on and ask in the background', (tester) async {
+      await setUpStore(cached: true);
+      final store = open(tester);
+      var done = 0;
+      unawaited(store.confirmEntitlement().then((_) => done++));
+      await tester.pump(const Duration(seconds: 4));
+      expect(done, 0);
+      await tester.pump(const Duration(seconds: 2));
+      expect(done, 1);
+      unawaited(store.confirmEntitlement().then((_) => done++));
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(done, 2, reason: 'no second wait');
+      expect(starts(), 2, reason: 'asked again');
+      native
+        ..startGate = null
+        ..startReply = {'type': 'pro', 'pro': false};
+      await tester.pump(const Duration(seconds: 6));
+      unawaited(store.confirmEntitlement());
+      await tester.pump(const Duration(seconds: 1));
+      expect(store.isPro, isFalse, reason: 'the refund is seen as soon as StoreKit answers');
+    });
+  });
+
+  testWidgets('9. upgraded between the tap and the first frame: the free face limit is gone', (tester) async {
+    final e = _Engine();
+    final state = await makeState(tester, e);
+    await openPreview(tester, state, 100, const ConvertSettings());
+    await tester.tap(convert);
+    await tester.idle(); // the request exists, its page is not built yet
+    unawaited((state.purchase as MockPurchaseService).buyPro());
+    await tester.pumpAndSettle();
+    expect(state.isPro, isTrue);
+    expect(e.requests.single.maxFaces, isNull);
+  });
+
+  group('10. the history and the files agree after a restart', () {
+    late Directory dir;
+    late SharedPreferences p;
+    setUp(() async {
+      dir = Directory.systemTemp.createTempSync('stl2stp_sync');
+      Directory('${dir.path}/Outputs').createSync();
+      SharedPreferences.setMockInitialValues({});
+      p = await SharedPreferences.getInstance();
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    AppState launch() => AppState(engine: _Engine(), prefs: p, outputDir: dir);
+    String out(String name) => '${dir.path}/Outputs/$name';
+    void write(String name, String text) => File(out(name)).writeAsStringSync(text);
+    HistoryEntry entry(String path, {DateTime? time}) => HistoryEntry(
+        outputPath: path, format: ExportFormat.step, bytes: 1, time: time ?? DateTime(2026), sourceName: 'a.stl',
+        settings: const ConvertSettings(simplify: true));
+    const step = 'ISO-10303-21;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n';
+    final iges = '${'x'.padRight(72)}S0000001\n${'S      1G      2D    170P     85'.padRight(72)}T0000001\n';
+
+    test('a stale record of the same path is replaced; deleting never hits the new file through it', () {
+      HistoryStore(File('${dir.path}/history.json')).save([entry(out('a.step'))]); // its file is long gone
+      final state = launch();
+      write('a.step', step);
+      state.addHistory(entry(out('a.step'), time: DateTime(2027)));
+      expect(state.history.map((h) => h.time.year), [2027]);
+      expect(launch().history, hasLength(1));
+    });
+
+    test('duplicates saved by an older version are merged, newest kept', () {
+      write('a.step', step);
+      HistoryStore(File('${dir.path}/history.json'))
+          .save([entry(out('a.step'), time: DateTime(2027)), entry(out('a.step'))]);
+      expect(launch().history.map((h) => h.time.year), [2027]);
+    });
+
+    test('finished files without a record come back, newest first; unfinished ones do not', () {
+      write('old.step', step);
+      File(out('old.step')).setLastModifiedSync(DateTime(2025));
+      write('known.step', step);
+      write('part (2).igs', iges);
+      File(out('part (2).igs')).setLastModifiedSync(DateTime(2027));
+      write('cut.step', step.substring(0, 20));
+      write('cut.igs', iges.substring(0, 90));
+      write('empty.step', '');
+      write('notes.txt', step);
+      Directory(out('b.step.stl2stp-1-2')).createSync();
+      File(out('b.step.stl2stp-1-2/output.tmp')).writeAsStringSync(step);
+      HistoryStore(File('${dir.path}/history.json')).save([entry(out('known.step'))]);
+
+      final found = launch().history;
+      expect(found.map((h) => h.fileName), ['part (2).igs', 'known.step', 'old.step']);
+      expect(found.first.format, ExportFormat.iges);
+      expect(found.first.bytes, iges.length);
+      expect(found[1].settings.simplify, isTrue, reason: 'the known record is untouched');
+      expect(launch().history, hasLength(3), reason: 'saved, not found twice');
+    });
+
+    test('an app update moved the container: the record follows its file', () {
+      write('a.step', step);
+      HistoryStore(File('${dir.path}/history.json')).save([entry('/old/container/Outputs/a.step')]);
+      final h = launch().history.single;
+      expect((h.outputPath, h.exists, h.settings.simplify), (out('a.step'), true, true));
+    });
+
+    test('cleared stays cleared, also for files beyond the record limit', () {
+      for (var i = 0; i < HistoryStore.maxEntries + 3; i++) {
+        write('$i.step', step);
+      }
+      final state = launch();
+      expect(state.history, hasLength(HistoryStore.maxEntries));
+      state.clearHistory();
+      expect(launch().history, isEmpty);
     });
   });
 }

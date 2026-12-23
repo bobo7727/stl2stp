@@ -238,14 +238,19 @@ class _BatchScreenState extends State<BatchScreen> {
           ],
         ),
       ]),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            key: const Key('batchStart'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            onPressed: _reading || ready == 0 ? null : _start,
-            child: Text(ready == 0 && !_reading ? s.t('batch.none_ready') : s.t('batch.start', {'n': ready})),
+      // Opaque: list tiles paint on the page itself and would show around the button.
+      bottomNavigationBar: ColoredBox(
+        color: t.bg,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton(
+              key: const Key('batchStart'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              onPressed: _reading || ready == 0 ? null : _start,
+              child: Text(ready == 0 && !_reading ? s.t('batch.none_ready') : s.t('batch.start', {'n': ready})),
+            ),
           ),
         ),
       ),

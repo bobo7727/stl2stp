@@ -41,6 +41,7 @@ class FakeNative {
   Map<String, Object?> restoreReply = {'outcome': 'nothingToRestore'};
   Completer<void>? buyGate;
   Completer<void>? startGate;
+  Completer<void>? restoreGate;
   bool failStart = false;
   Object? failProducts;
 
@@ -61,6 +62,7 @@ class FakeNative {
         await buyGate?.future;
         return buyProReply;
       case 'restore':
+        await restoreGate?.future;
         return restoreReply;
       case 'refresh':
         return startReply;
