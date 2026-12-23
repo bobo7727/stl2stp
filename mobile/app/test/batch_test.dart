@@ -422,7 +422,7 @@ void main() {
       expect(st.batchLimit()!.kind, LimitKind.batch);
     });
 
-    testWidgets('free user tapping the batch entry sees the paywall, not the picker', (tester) async {
+    testWidgets('free user tapping the batch entry picks files first; the paywall waits for Start', (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 1400));
       await S.preload();
       final (st, _) = await makeState();
@@ -431,8 +431,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('batchButton')));
       await tester.tap(find.byKey(const Key('batchButton')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('proTitle')), findsOneWidget);
-      expect(find.text('Converting several files at once is part of Pro.'), findsOneWidget);
+      expect(find.byKey(const Key('pathField')), findsOneWidget);
+      expect(find.byKey(const Key('proTitle')), findsNothing);
     });
 
     Future<(AppState, GateEngine, List<String>)> setupWithFiles(WidgetTester tester, {bool pro = true}) async {
@@ -452,6 +452,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       return (st, e, paths);
     }
+
+    testWidgets('free user pressing Start is told that batch is part of Pro', (tester) async {
+      final (st, _, paths) = await setupWithFiles(tester, pro: false);
+      await tester.pumpWidget(Stl2StpApp(state: st, homeOverride: BatchScreen(paths: paths)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('batchStart')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('proTitle')), findsOneWidget);
+      expect(find.text('Converting several files at once is part of Pro.'), findsOneWidget);
+    });
 
     testWidgets('picker unavailable: a second file can still be added (path dialog)', (tester) async {
       final (_, _, paths) = await setupWithFiles(tester);

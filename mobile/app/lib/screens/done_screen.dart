@@ -20,12 +20,9 @@ class DoneScreen extends StatelessWidget {
     final s = S.of(context);
     final t = Tokens.of(context);
     final fmt = request.settings.format;
-    final iges = fmt == ExportFormat.iges;
     final secs = result.elapsed.inMilliseconds / 1000;
     final banners = <Widget>[
-      if (iges)
-        InfoBanner(kind: BannerKind.info, text: s.t('done.iges_surfaces'))
-      else if (result.verified == true)
+      if (result.verified == true)
         InfoBanner(kind: BannerKind.success, text: s.t('done.verify_ok'))
       else if (result.verified == false)
         InfoBanner(kind: BannerKind.warn, text: s.t('x.verify_failed'))
@@ -36,7 +33,7 @@ class DoneScreen extends StatelessWidget {
             kind: BannerKind.warn,
             text: s.t('done.target_not_reached', {'faces': formatCount(result.facesAfterSimplify ?? 0)})),
       if (result.warnings.contains(CoreStatus.warningPartial))
-        InfoBanner(kind: BannerKind.warn, text: s.t('done.partial', {'n': '?'})),
+        InfoBanner(kind: BannerKind.warn, text: s.t('done.partial')),
       if (result.warnings.contains(CoreStatus.warningNotSolid)) InfoBanner(kind: BannerKind.warn, text: s.t('x.not_solid')),
       if (result.warnings.contains(CoreStatus.warningRepaired)) InfoBanner(kind: BannerKind.info, text: s.t('x.repaired')),
     ];
@@ -71,7 +68,7 @@ class DoneScreen extends StatelessWidget {
             Row(children: [
               _kv(t, s.t('done.size'), formatBytes(bytes)),
               _kv(t, s.t('done.time'), '${secs.toStringAsFixed(secs < 10 ? 1 : 0)} s'),
-              _kv(t, s.t('done.solids'), iges ? '—' : '${result.topology.solids}'),
+              _kv(t, s.t('done.solids'), '${result.topology.solids}'),
               _kv(t, s.t('done.faces'), formatCount(result.topology.faces)),
             ]),
           ]),

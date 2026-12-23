@@ -17,6 +17,17 @@ class BatchInput {
   BatchInput withFaces(int? f) => BatchInput(path: path, name: name, size: size, faces: f);
 }
 
+const batchLimitFaces = 2000000;
+
+/// Why a readable file cannot be converted on this device (i18n key), or null.
+/// The setup page shows it before any paywall; the queue applies the same rule.
+String? batchSkipReason(int faces, ConvertSettings settings, MemoryGuard guard, int budgetBytes,
+    {int limitFaces = batchLimitFaces}) {
+  if (faces > limitFaces) return 'batch.skip.faces';
+  if (guard.check(faces, settings, budgetBytes).level == MemoryLevel.refuse) return 'batch.skip.memory';
+  return null;
+}
+
 enum BatchItemState { waiting, running, done, failed, skipped, notRun }
 
 /// Why the queue stopped before every file was handled.
@@ -77,7 +88,7 @@ class BatchRunner extends ChangeNotifier {
     required this.onFileDone,
     this.isAllowed,
     this.maxFacesNow,
-    this.limitFaces = 2000000,
+    this.limitFaces = batchLimitFaces,
   }) : items = [for (final i in inputs) BatchItem(i)];
 
   final ConversionEngine engine;
@@ -188,13 +199,9 @@ class BatchRunner extends ChangeNotifier {
           _terminal(it, BatchItemState.failed);
           continue;
         }
-        if (faces > limitFaces) {
-          it.reasonKey = 'batch.skip.faces';
-          _terminal(it, BatchItemState.skipped);
-          continue;
-        }
-        if (memoryGuard.check(faces, settings, budgetBytes).level == MemoryLevel.refuse) {
-          it.reasonKey = 'batch.skip.memory';
+        final skip = batchSkipReason(faces, settings, memoryGuard, budgetBytes, limitFaces: limitFaces);
+        if (skip != null) {
+          it.reasonKey = skip;
           _terminal(it, BatchItemState.skipped);
           continue;
         }

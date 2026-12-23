@@ -10,9 +10,10 @@ import 'tip_service.dart';
 /// voluntary tip and the Pro non-consumable.
 ///
 /// Pro truth lives natively (`Transaction.currentEntitlements`). `store.proActive`
-/// is only a cache of the last native answer so a cold start does not flash the
-/// paywall before the first native recompute; the native answer then replaces
-/// it, true or false (a refund while the app was closed turns it off).
+/// is only a cache of the last native answer. It fills the screen until the first
+/// native recompute, which replaces it, true or false (a refund while the app was
+/// closed turns it off). Nothing is converted on the cache alone unless the store
+/// cannot answer ([confirmEntitlement]), so an offline Pro user is not locked out.
 class IosStoreService extends PurchaseService implements TipService {
   IosStoreService(this._prefs, {MethodChannel? method, EventChannel? events})
       : _method = method ?? const MethodChannel('stl2stp/store'),
@@ -27,6 +28,10 @@ class IosStoreService extends PurchaseService implements TipService {
   StreamSubscription<dynamic>? _sub;
   final _background = StreamController<TipOutcome>.broadcast();
   bool _started = false;
+
+  /// StoreKit has answered at least once since launch.
+  bool _confirmed = false;
+  Future<void>? _starting;
   Future<void> _mirror = Future.value();
 
   /// Pro right now: the last native answer (the saved cache until the first one).
@@ -58,6 +63,15 @@ class IosStoreService extends PurchaseService implements TipService {
 
   @override
   Future<void> init() async {
+    await _start();
+    notifyListeners();
+    await loadProducts();
+  }
+
+  /// One native `start` at a time; callers meanwhile share it.
+  Future<void> _start() => _starting ??= _callStart().whenComplete(() => _starting = null);
+
+  Future<void> _callStart() async {
     _sub ??= _events.receiveBroadcastStream().listen(_onEvent, onError: (Object _) {});
     try {
       final snap = await _method.invokeMapMethod<String, Object?>('start');
@@ -66,8 +80,14 @@ class IosStoreService extends PurchaseService implements TipService {
     } catch (_) {
       // Store trouble must never block conversion.
     }
-    notifyListeners();
-    await loadProducts();
+  }
+
+  /// StoreKit reads entitlements on the device, so this is normally immediate.
+  static const _confirmLimit = Duration(seconds: 5);
+
+  @override
+  Future<void> confirmEntitlement() async {
+    if (!_confirmed) await _start().timeout(_confirmLimit, onTimeout: () {});
   }
 
   @override
@@ -135,9 +155,12 @@ class IosStoreService extends PurchaseService implements TipService {
     _buying = true;
     try {
       final r = await _method.invokeMapMethod<String, Object?>('buyPro');
+      // The reply carries the recomputed entitlement: the event may come later or never.
+      if (r?['pro'] is bool) _applyPro(r!);
       await _mirror;
       return switch (r?['outcome']) {
-        'success' => const PurchaseResult(PurchaseOutcome.success),
+        'success' when isPro => const PurchaseResult(PurchaseOutcome.success),
+        'success' || 'notActive' => const PurchaseResult(PurchaseOutcome.notActive),
         'cancelled' => const PurchaseResult(PurchaseOutcome.cancelled),
         'pending' => const PurchaseResult(PurchaseOutcome.pending),
         'unverified' => const PurchaseResult(PurchaseOutcome.unverified),
@@ -163,9 +186,8 @@ class IosStoreService extends PurchaseService implements TipService {
       if (r?['outcome'] == 'failed') return PurchaseResult(PurchaseOutcome.failed, r?['message'] as String?);
       _applyPro({'pro': r?['pro'] == true});
       await _mirror;
-      return r?['outcome'] == 'restored'
-          ? const PurchaseResult(PurchaseOutcome.restored)
-          : const PurchaseResult(PurchaseOutcome.nothingToRestore);
+      if (r?['outcome'] != 'restored') return const PurchaseResult(PurchaseOutcome.nothingToRestore);
+      return PurchaseResult(isPro ? PurchaseOutcome.restored : PurchaseOutcome.notActive);
     } catch (e) {
       return PurchaseResult(PurchaseOutcome.failed, '$e');
     }
@@ -194,6 +216,7 @@ class IosStoreService extends PurchaseService implements TipService {
   /// A native answer counts at once. It is then saved in arrival order through
   /// one chain, so a stale `true` can never land after a newer `false`.
   void _applyPro(Map<String, Object?> snap) {
+    _confirmed = true;
     final pro = _active = snap['pro'] == true;
     _mirror = _mirror.then((_) => _save(pro));
     notifyListeners();

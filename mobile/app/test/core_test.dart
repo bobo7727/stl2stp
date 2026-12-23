@@ -294,9 +294,9 @@ void main() {
     Map<String, String> load(String code) =>
         (jsonDecode(File('assets/i18n/$code.json').readAsStringSync()) as Map).cast<String, String>();
 
-    test('zh and en have the same 178 keys and placeholders', () {
+    test('zh and en have the same 177 keys and placeholders', () {
       final zh = load('zh'), en = load('en');
-      expect(zh.length, 178);
+      expect(zh.length, 177);
       expect(zh.keys.toSet(), en.keys.toSet());
       final ph = RegExp(r'\{(\w+)\}');
       for (final k in zh.keys) {

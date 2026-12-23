@@ -40,12 +40,16 @@ class FakeNative {
   Map<String, Object?> buyReply = {'outcome': 'success'};
   Map<String, Object?> restoreReply = {'outcome': 'nothingToRestore'};
   Completer<void>? buyGate;
+  Completer<void>? startGate;
+  bool failStart = false;
   Object? failProducts;
 
   Future<Object?> _call(MethodCall c) async {
     calls.add(c);
     switch (c.method) {
       case 'start':
+        await startGate?.future;
+        if (failStart) throw PlatformException(code: 'x');
         return startReply;
       case 'loadProducts':
         if (failProducts != null) throw PlatformException(code: 'x');

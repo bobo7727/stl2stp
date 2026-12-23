@@ -184,13 +184,16 @@ class AppState extends ChangeNotifier {
   /// The limit hit by starting a batch (null for Pro, or when batch is not restricted).
   LimitHit? batchLimit() => isPro ? null : limits.checkBatch();
 
+  /// Free-tier face limit to enforce on the real mesh right now (null = none).
+  int? get maxFacesNow => isPro ? null : limits.maxTriangles;
+
   /// The request for converting [info] with [s] under the limits that apply right now.
   ConvertRequest requestFor(MeshInfo info, ConvertSettings s) => ConvertRequest(
         inputPath: info.path,
         outputPath: outputPathFor(info.path, s.format),
         settings: s,
         faces: info.faces,
-        maxFaces: isPro ? null : limits.maxTriangles,
+        maxFaces: maxFacesNow,
         memoryBudgetBytes: memoryBudgetBytes,
       );
 
@@ -207,9 +210,19 @@ class AppState extends ChangeNotifier {
     return candidate;
   }
 
+  /// [history] in memory is what the app shows. A failed write (storage full)
+  /// must not stop anything; the next change writes the whole list again.
+  void _saveHistory() {
+    try {
+      _history.save(history);
+    } catch (e) {
+      debugPrint('history not saved: $e');
+    }
+  }
+
   void addHistory(HistoryEntry e) {
     history = [e, ...history].take(HistoryStore.maxEntries).toList();
-    _history.save(history);
+    _saveHistory();
     notifyListeners();
   }
 
@@ -220,7 +233,7 @@ class AppState extends ChangeNotifier {
         File(e.outputPath).deleteSync();
       } catch (_) {}
     }
-    _history.save(history);
+    _saveHistory();
     notifyListeners();
   }
 
@@ -231,7 +244,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     history = [];
-    _history.save(history);
+    _saveHistory();
     notifyListeners();
   }
 

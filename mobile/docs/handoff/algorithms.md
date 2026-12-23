@@ -113,7 +113,7 @@ STL ──读取/精确去重──► Mesh ──(焊接)──(QEM 减面)─�
 
 - CLI `convert` 和 App（STEP 且开了“导出后校验”）在写完后用 `stl2stp_read_step` 回读。
 - App 的判定：回读成功 && faces > 0 && (solids ≥ 1 或核心库已经报告 NOT_SOLID)。
-- 校验约占 STEP 总耗时的一半（≈0.18 s/MB）。IGES 不校验（OCCT 读 IGES 得到的是曲面集合，拓扑数无法和导出时比较）。
+- 校验约占 STEP 总耗时的一半（≈0.18 s/MB）。IGES 不校验。
 - 回读成功 ≠ 所有 CAD 软件都能正确打开；外部验证见 [validation.md](validation.md)。
 
 ## 11. 已知的 OCCT 8.0.1 限制
@@ -122,6 +122,6 @@ STL ──读取/精确去重──► Mesh ──(焊接)──(QEM 减面)─�
 2. OCCT 写 STEP 时往 **stdout 打印彩色统计**（`Statistics on Transfer (Write)`），CLI 输出里能看到；App 里无害但浪费，iOS 上应通过 `Message` 静默。**未处理**。
 3. LeakSanitizer：OCCT 每次传输在进程退出时留下约 7.6 MB（无本项目栈帧），所以 sanitizer 脚本默认关 LSan。
 4. 没有进度钩子的阶段（`ReadFile`、`UnifySameDomain::Build`、IGES `ComputeModel`、writer `Write`）不能立即取消。
-5. IGES 写出的是“一组面”，FreeCAD 读入为 0 个实体、BOP 检查报 SelfIntersect——这是 IGES 曲面格式的正常表现，不是错误。
+5. IGES 用 `write.iges.brep.mode=1` 写出：封闭网格是实体（MSBO 186），开放网格是壳/曲面。[validation.md](validation.md) 里 FreeCAD 读入 0 个实体的记录是改用这个参数之前的结果，还没有重测。
 6. 与原版不保证逐字节一致：OCCT 7 → 8 的内部处理、动态公差、实体排序不同；QEM 有改进；时间戳和 metadata 是有意改变的。
 7. 只在 OCCT 8.0.1 上编译验证过；代码里留有 7.x 条件分支【未验证】。

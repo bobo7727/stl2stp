@@ -192,7 +192,12 @@ void main() {
     await convertToStep(tester);
     await _settle(tester);
     await tester.tap(find.byKey(const Key('shareButton')));
+    // The app reports a failed share in a snackbar; the XCTest sees the system sheet.
+    final failed = find.byType(SnackBar);
+    await _until(tester, () => failed.evaluate().isNotEmpty || File('$_dir/share-shown').existsSync(), 'the share sheet');
+    expect(failed, findsNothing, reason: 'sharing failed');
     await _settle(tester, 50);
+    expect(failed, findsNothing, reason: 'sharing failed');
     await _shot(tester, 'en-04-share');
   });
 }

@@ -98,28 +98,49 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     }
   }
 
-  Future<void> _run(AppState state) async {
-    final r = await state.engine.convert(widget.request, cancel: _cancel, onProgress: (pr) {
-      // Throttle UI updates to ≤ 20 per second.
-      final now = DateTime.now();
-      if (now.difference(_lastUi).inMilliseconds >= 50 || pr.stage != _progress?.stage) {
-        _lastUi = now;
-        if (mounted) setState(() => _progress = pr);
-      }
-    });
+  void _stopped() {
     _running = false;
     _cancel.dispose();
     _sw.stop();
     _endBackgroundTask();
+  }
+
+  Future<void> _run(AppState state) async {
+    // Pro may have been revoked since the request was made: neither start a
+    // paid conversion nor keep a "no limit" from before.
+    final request = widget.request.withMaxFaces(state.maxFacesNow ?? widget.request.maxFaces);
+    if (state.limitFor(request.faces, request.settings) != null) {
+      _stopped();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.of(context).t('batch.stop.entitlement'))));
+      Navigator.of(context).pop();
+      return;
+    }
+    ConvertResult r;
+    try {
+      r = await state.engine.convert(request, cancel: _cancel, onProgress: (pr) {
+        // Throttle UI updates to ≤ 20 per second.
+        final now = DateTime.now();
+        if (now.difference(_lastUi).inMilliseconds >= 50 || pr.stage != _progress?.stage) {
+          _lastUi = now;
+          if (mounted) setState(() => _progress = pr);
+        }
+      });
+    } catch (e) {
+      // This page cannot be left by hand, so it must always reach a next one.
+      r = ConvertResult(status: CoreStatus.errorInternal, outputPath: request.outputPath, message: '$e');
+    }
+    _stopped();
     if (r.ok) {
       state.haptics.success();
     } else if (r.status != CoreStatus.errorCancelled || _autoCancelKey != null) {
       state.haptics.failure();
     }
-    if (!mounted) return;
-    final nav = Navigator.of(context);
+    var bytes = 0;
     if (r.ok) {
-      final bytes = File(r.outputPath).existsSync() ? File(r.outputPath).lengthSync() : 0;
+      // Before the mounted check: a file finished after this page was replaced
+      // (iPad) is still the user's and must be in the history.
+      bytes = File(r.outputPath).existsSync() ? File(r.outputPath).lengthSync() : 0;
       state.recordConversion();
       state.addHistory(HistoryEntry(
         outputPath: r.outputPath,
@@ -129,6 +150,10 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
         sourceName: p.basename(widget.request.inputPath),
         settings: widget.request.settings,
       ));
+    }
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    if (r.ok) {
       nav.pushReplacement(MaterialPageRoute(builder: (_) => DoneScreen(request: widget.request, result: r, bytes: bytes)));
       return;
     }
@@ -154,7 +179,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
         details: auto != null ? S.of(context).t(auto) : r.message,
         notice: auto != null ? S.of(context).t(auto) : null,
         faces: kind == ErrorKind.freeLimit ? (r.facesAfterSimplify ?? model.info.faces) : model.info.faces,
-        limit: kind == ErrorKind.freeLimit ? widget.request.maxFaces : null,
+        limit: kind == ErrorKind.freeLimit ? request.maxFaces : null,
         onPrimary: (ctx) {
           switch (kind) {
             case ErrorKind.cancelled:
@@ -180,7 +205,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
   /// Checked like a first start: Pro may have been revoked while the error page
   /// was open, so neither the old permission nor the old request is reused.
   static Future<void> _retry(BuildContext ctx, LoadedModel model, ConvertSettings settings) async {
-    final allowed = await ensureAllowed(ctx, model.info.faces, settings);
+    final allowed = await ensureConvertible(ctx, model.info.faces, settings);
     if (allowed == null || !ctx.mounted) return;
     final request = AppScope.read(ctx).requestFor(model.info, allowed);
     await Navigator.of(ctx)
@@ -251,11 +276,13 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
                           else
                             Icon(Icons.radio_button_unchecked, color: t.label3, size: 22),
                           const SizedBox(width: 10),
-                          Text(s.t('converting.stage.${st.name}'),
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: i == currentIdx ? FontWeight.w600 : FontWeight.normal,
-                                  color: i > currentIdx ? t.label3 : t.label)),
+                          Expanded(
+                            child: Text(s.t('converting.stage.${st.name}'),
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: i == currentIdx ? FontWeight.w600 : FontWeight.normal,
+                                    color: i > currentIdx ? t.label3 : t.label)),
+                          ),
                         ]),
                       ),
                   ]),

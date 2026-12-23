@@ -65,7 +65,7 @@ S = [
 ("export.format.step", "STEP", "STEP"),
 ("export.format.iges", "IGES", "IGES"),
 ("export.format.step.desc", "通用 CAD 格式，封闭的模型打开后是实体，推荐", "Universal CAD format; closed models open as a solid. Recommended"),
-("export.format.iges.desc", "较老的格式，打开后是一组曲面", "Older format; opens as a set of surfaces"),
+("export.format.iges.desc", "较老的格式，对方只认 IGES 时再用", "Older format; use it when the other side needs IGES"),
 
 ("preset.title", "转换方式", "Conversion"),
 ("preset.recommended", "推荐", "Recommended"),
@@ -109,7 +109,7 @@ S = [
 ("warn.large.title", "模型较大", "Large model"),
 ("warn.large.body", "有 {faces} 个面，转成 STEP 预计约 {size}、需要{time}。建议先减少面数。", "{faces} faces. STEP output is estimated at {size} and {time}. Consider reducing faces first."),
 ("warn.large.action", "减到 50%", "Reduce to 50%"),
-("warn.iges.surfaces", "IGES 在 CAD 中打开是一组曲面，需要缝合后才是实体。需要实体请选 STEP。", "IGES opens as surfaces in CAD and must be sewn to become a solid. Choose STEP if you need a solid."),
+("warn.iges.surfaces", "封闭的模型会写成实体，不封闭的写成曲面。有些 CAD 软件打开 IGES 时仍只显示曲面，需要实体时建议选 STEP。", "Closed models are written as solids, open ones as surfaces. Some CAD programs still show IGES as surfaces only, so choose STEP if you need a solid."),
 
 ("convert.button", "转换为 {fmt}", "Convert to {fmt}"),
 ("converting.title", "正在转换", "Converting"),
@@ -133,9 +133,8 @@ S = [
 ("done.faces", "CAD 面", "CAD Faces"),
 ("done.verify_ok", "校验通过，导出的文件可以重新读取", "Verified: the exported file was read back"),
 ("done.verify_off", "未校验", "Not verified"),
-("done.partial", "有 {n} 个三角形无法转换，已跳过", "{n} triangles could not be converted and were skipped"),
+("done.partial", "文件里有残缺或面积为零的三角形，已跳过", "Incomplete or zero-area triangles in the file were skipped"),
 ("done.target_not_reached", "无法再减少，已减到 {faces} 面", "Could not reduce further; reduced to {faces} faces"),
-("done.iges_surfaces", "IGES 打开后是曲面，需要在 CAD 中缝合成实体", "IGES opens as surfaces; sew them into a solid in your CAD app"),
 ("done.share", "分享…", "Share…"),
 ("done.save", "存到“文件”", "Save to Files"),
 ("done.another", "再转一个", "Convert Another"),

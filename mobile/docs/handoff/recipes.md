@@ -47,7 +47,7 @@
 
 | 表 | 来源（唯一真源） | 生成到 | 键前缀约定 |
 |---|---|---|---|
-| 设计稿表（178 键） | `design/ui/tools/build_strings.py`（生成 `design/ui/strings_zh.json`、`strings_en.json` 和原型用的 `prototype/strings.js`） | `app/assets/i18n/zh.json`、`en.json` | 按页面：`home.*`、`preview.*`、`done.*`… |
+| 设计稿表（177 键） | `design/ui/tools/build_strings.py`（生成 `design/ui/strings_zh.json`、`strings_en.json` 和原型用的 `prototype/strings.js`） | `app/assets/i18n/zh.json`、`en.json` | 按页面：`home.*`、`preview.*`、`done.*`… |
 | App 专用表（100 键） | `app/tool/app_strings.py` 里的 `S = {key: (中文, English)}` | `app/assets/i18n/app_zh.json`、`app_en.json` | `x.*`、`est.*`、`purchase.*`、`licenses` 补充等 |
 
 步骤（新增文案一般放 App 专用表）：

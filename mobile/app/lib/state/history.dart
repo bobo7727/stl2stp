@@ -60,8 +60,12 @@ class HistoryStore {
     }
   }
 
+  /// Written beside the old file and then swapped in, so a failed write (storage
+  /// full) never destroys the list already saved. Throws when it cannot be written.
   void save(List<HistoryEntry> entries) {
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(jsonEncode([for (final e in entries.take(maxEntries)) e.toJson()]));
+    File('${file.path}.tmp')
+      ..writeAsStringSync(jsonEncode([for (final e in entries.take(maxEntries)) e.toJson()]), flush: true)
+      ..renameSync(file.path);
   }
 }

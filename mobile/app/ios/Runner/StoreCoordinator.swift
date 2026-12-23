@@ -23,6 +23,7 @@ actor StoreCoordinator {
   private var buying = false
   /// Last computed Pro entitlement.
   private var proActive = false
+  private var recomputing: Task<Void, Never>?
   private var handledTips = Set<String>()
   private var announcedUnverified = Set<UInt64>()
   private var updatesTask: Task<Void, Never>?
@@ -92,8 +93,20 @@ actor StoreCoordinator {
 
   private func proEvent() -> [String: Any] { ["type": "pro", "pro": proActive] }
 
-  /// currentEntitlements is the single source of truth for Pro.
+  /// One at a time and in order, so a slower, older reading can never replace
+  /// a newer one (a purchase, an update and a foreground refresh may overlap).
   private func recomputePro() async {
+    let previous = recomputing
+    let current = Task {
+      await previous?.value
+      await self.readEntitlements()
+    }
+    recomputing = current
+    await current.value
+  }
+
+  /// currentEntitlements is the single source of truth for Pro.
+  private func readEntitlements() async {
     var active = false
     for await result in Transaction.currentEntitlements {
       guard case .verified(let t) = result,
@@ -129,6 +142,10 @@ actor StoreCoordinator {
       switch try await product.purchase() {
       case .success(let verification):
         let handled = await handle(verification, announce: false)
+        if handled == .pro && expect == .pro {
+          // Only the recomputed entitlement is a success, and it travels with the reply.
+          return ["outcome": proActive ? "success" : "notActive", "pro": proActive]
+        }
         if handled == expect { return ["outcome": "success"] }
         if handled == .unverified { return ["outcome": "unverified"] }
         return ["outcome": "failed", "message": "unrecognised transaction"]
@@ -163,7 +180,9 @@ actor StoreCoordinator {
       guard t.productType == .nonConsumable else { return .ignored }
       // Recompute first (a refund/revocation arrives here too), then finish.
       await recomputePro()
-      await t.finish()
+      // Paid but not listed as an entitlement yet: left unfinished, so StoreKit
+      // delivers it again at the next launch.
+      if proActive || t.revocationDate != nil { await t.finish() }
       return .pro
     }
     if Self.tipIDs.contains(t.productID) {

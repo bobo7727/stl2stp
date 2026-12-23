@@ -1,6 +1,6 @@
 # 界面文案全表（自动生成，请勿手改）
 
-> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 352 个键（设计稿表 178 + App 专用 174）。
+> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 352 个键（设计稿表 177 + App 专用 175）。
 > “使用位置”是 `app/lib` 里以字符串字面量出现该键的文件；`preset.${p.name}`、`help.$id.title`、`converting.stage.${st.name}` 这类拼接键标为“动态键”。“—”表示没有直接引用：多数是设计稿为 iOS 原生分享面板等预留的文案，或通过 `${i + 1}` 之类表达式拼出的键（如 `onboarding.2.step1..3`）。
 
 改文案：设计稿表改 `design/ui/strings_*.json` 后运行 `app/tool/sync_strings.sh`；App 专用表改 `app/tool/app_strings.py` 后运行 `python3 tool/app_strings.py`；最后重新运行本脚本。详见 [recipes.md R2](recipes.md#r2-新增或修改一条界面文案)。
@@ -63,8 +63,7 @@
 | `converting.title` | 正在转换 | Converting | screens/converting_screen.dart |
 | `done.another` | 再转一个 | Convert Another | screens/done_screen.dart |
 | `done.faces` | CAD 面 | CAD Faces | screens/done_screen.dart |
-| `done.iges_surfaces` | IGES 打开后是曲面，需要在 CAD 中缝合成实体 | IGES opens as surfaces; sew them into a solid in your CAD app | screens/done_screen.dart |
-| `done.partial` | 有 {n} 个三角形无法转换，已跳过 | {n} triangles could not be converted and were skipped | screens/done_screen.dart |
+| `done.partial` | 文件里有残缺或面积为零的三角形，已跳过 | Incomplete or zero-area triangles in the file were skipped | screens/done_screen.dart |
 | `done.save` | 存到“文件” | Save to Files | screens/done_screen.dart |
 | `done.share` | 分享… | Share… | screens/done_screen.dart |
 | `done.size` | 文件大小 | File Size | screens/done_screen.dart |
@@ -101,7 +100,7 @@
 | `estimate.under_1s` | 不到 1 秒 | under 1 s | core/estimate.dart |
 | `export.format` | 导出格式 | Export Format | screens/preview_screen.dart |
 | `export.format.iges` | IGES | IGES | screens/preview_screen.dart |
-| `export.format.iges.desc` | 较老的格式，打开后是一组曲面 | Older format; opens as a set of surfaces | screens/preview_screen.dart |
+| `export.format.iges.desc` | 较老的格式，对方只认 IGES 时再用 | Older format; use it when the other side needs IGES | screens/preview_screen.dart |
 | `export.format.step` | STEP | STEP | screens/preview_screen.dart |
 | `export.format.step.desc` | 通用 CAD 格式，封闭的模型打开后是实体，推荐 | Universal CAD format; closed models open as a solid. Recommended | screens/preview_screen.dart |
 | `history.clear` | 清空记录 | Clear History | screens/history_screen.dart |
@@ -183,7 +182,7 @@
 | `settings.purchase.status` | 当前版本 | Current Plan | screens/settings_screen.dart |
 | `settings.purchase.upgrade` | 解锁完整版 | Unlock Full Version | — |
 | `settings.title` | 设置 | Settings | screens/settings_screen.dart |
-| `warn.iges.surfaces` | IGES 在 CAD 中打开是一组曲面，需要缝合后才是实体。需要实体请选 STEP。 | IGES opens as surfaces in CAD and must be sewn to become a solid. Choose STEP if you need a solid. | screens/preview_screen.dart |
+| `warn.iges.surfaces` | 封闭的模型会写成实体，不封闭的写成曲面。有些 CAD 软件打开 IGES 时仍只显示曲面，需要实体时建议选 STEP。 | Closed models are written as solids, open ones as surfaces. Some CAD programs still show IGES as surfaces only, so choose STEP if you need a solid. | screens/preview_screen.dart |
 | `warn.large.action` | 减到 50% | Reduce to 50% | screens/preview_screen.dart |
 | `warn.large.body` | 有 {faces} 个面，转成 STEP 预计约 {size}、需要{time}。建议先减少面数。 | {faces} faces. STEP output is estimated at {size} and {time}. Consider reducing faces first. | screens/preview_screen.dart |
 | `warn.large.title` | 模型较大 | Large model | — |
@@ -224,7 +223,7 @@
 | `batch.stop.background` | App 在后台停留太久，已停止。 | Stopped: the app stayed in the background too long. | — |
 | `batch.stop.cancelled` | 已停止 | Stopped | — |
 | `batch.stop.cleanup` | 已停止：上一次转换占用的内存没有释放。请关闭 App 后重新打开再试。 | Stopped: the last conversion did not release its memory. Close the app, open it again and retry. | — |
-| `batch.stop.entitlement` | Pro 状态已变化，已停止。 | Stopped: your Pro status changed. | — |
+| `batch.stop.entitlement` | Pro 状态已变化，已停止。 | Stopped: your Pro status changed. | screens/converting_screen.dart |
 | `batch.stop.memory` | 系统内存紧张，已停止。 | Stopped: the system ran low on memory. | — |
 | `batch.summary` | 成功 {done} · 失败 {failed} · 跳过 {skipped} · 未运行 {notRun} | Done {done} · Failed {failed} · Skipped {skipped} · Not run {notRun} | screens/batch_screen.dart |
 | `batch.title` | 批量转换 | Batch conversion | screens/batch_screen.dart |
@@ -240,7 +239,7 @@
 | `est.range_seconds_minutes` | 约 {lo} 秒–{hi} 分钟 | {lo} s–{hi} min | core/estimate.dart |
 | `help.estimate.body` | 按面数和所选设置估算，给出一个范围。实际用时取决于设备性能和模型形状；“合并共面”能让平面多的零件变得更小，所以范围会更宽。 | Estimated from the face count and settings, shown as a range. Actual time depends on the device and the shape. Merging coplanar faces shrinks flat-faced parts a lot, so the range is wider. | screens/help_screen.dart（动态键） |
 | `help.estimate.title` | 预计用时和大小 | Time and size estimates | screens/help_screen.dart（动态键） |
-| `help.faq.a1` | 如果导出的是 IGES，这是正常的，IGES 本来就是曲面格式，需要在 CAD 里缝合；要实体请选 STEP。如果是 STEP，说明 STL 本身不封闭（有破洞），完成页会提示“模型不封闭”，可以先在建模软件里修补，或试试“更严格”。 | For IGES this is normal: IGES is a surface format, sew it in CAD or export STEP instead. For STEP it means the STL is not closed (it has holes). The done screen says so. Repair the mesh first, or try Stricter. | screens/help_screen.dart（动态键） |
+| `help.faq.a1` | 先看完成页。如果提示“模型不封闭”，说明 STL 有破洞，只能导出曲面，可以先在建模软件里修补，或试试“更严格”。如果没有这个提示、导出的是 IGES，文件里写的是实体，但有些 CAD 软件会把 IGES 当曲面打开，可以在 CAD 里缝合，或改用 STEP。 | Check the done screen first. If it says the model is open, the STL has holes and can only be exported as surfaces: repair the mesh, or try Stricter. If it does not and you exported IGES, the file does contain a solid, but some CAD programs open IGES as surfaces: sew them in CAD, or use STEP. | screens/help_screen.dart（动态键） |
 | `help.faq.a2` | 原版模式会把所有零件放进同一个实体里。选“更严格”（缝合模式），每个零件会成为独立的实体。 | Original mode puts all parts into one solid. Choose Stricter (Sewing) to get one solid per part. | screens/help_screen.dart（动态键） |
 | `help.faq.a3` | STEP 是文本格式，每个三角形面要写好几十行。打开“合并共面”或减少面数能明显变小。 | STEP is text and each triangle face takes dozens of lines. Merge coplanar faces or reduce faces. | screens/help_screen.dart（动态键） |
 | `help.faq.a4` | 面数很多时设备内存可能不够。App 会在开始前按面数估算内存，不够时提醒或建议先减少面数；转换中系统提示内存紧张时，会安全停止，不会留下损坏的文件。切到其他 App 时转换还能继续一小段时间（一般约半分钟），大模型请保持 App 在前台。 | Very large meshes can run out of memory. Before starting, the app estimates the memory from the face count and warns or suggests reducing faces. If the system reports memory pressure during a conversion, it stops cleanly without leaving a broken file. After switching to another app the conversion keeps running for a short while (usually about half a minute); keep the app open for large models. | screens/help_screen.dart（动态键） |
@@ -268,7 +267,7 @@
 | `help.privacy.title` | 隐私 | Privacy | screens/help_screen.dart（动态键） |
 | `help.simplify.body` | 每个三角形都会变成一个 CAD 面，面数越多，文件越大、转换越慢，CAD 打开也越卡。减面会在尽量保持形状的前提下合并相邻三角形，比例越低文件越小，但圆角、文字等细节会变粗糙。建议先用 50% 试试；模型超过 20 万面时 App 会主动提醒。 | Every triangle becomes a CAD face. More faces mean bigger files, slower conversion and a sluggish CAD session. Simplifying merges neighbouring triangles while keeping the shape. A lower ratio gives a smaller file but coarser fillets and lettering. Try 50 % first. The app suggests it for models above 200,000 faces. | screens/help_screen.dart（动态键） |
 | `help.simplify.title` | 为什么要减少面数 | Why reduce faces? | screens/help_screen.dart（动态键） |
-| `help.step_iges.body` | STEP 是现在通用的 CAD 交换格式，封闭的模型转出来是“实体”，推荐优先用它。<br>IGES 是较老的格式，转出来是一组“曲面”，打开后需要在 CAD 里“缝合 / 加厚”才能变成实体；只有对方软件只认 IGES 时再选它。IGES 文件信息只支持英文字符。<br>两种格式都保留网格分面，不会重建原始设计历史或参数化特征；曲面仍由许多小平面组成。 | STEP is the modern exchange format. A closed model becomes a solid, so it is recommended.<br>IGES is older. The result is a set of surfaces that must be knitted/sewn into a solid in CAD. Choose it only if the other side needs IGES. IGES file info supports English characters only.<br>Both keep the mesh facets and do not reconstruct the original design history or parametric features. Curved areas stay made of many small flat faces. | screens/help_screen.dart（动态键） |
+| `help.step_iges.body` | STEP 是现在通用的 CAD 交换格式，封闭的模型转出来是“实体”，推荐优先用它。<br>IGES 是较老的格式，封闭的模型同样写成实体，不封闭的写成曲面。有些 CAD 软件打开 IGES 时仍只显示曲面，需要在 CAD 里缝合；只有对方软件只认 IGES 时再选它。IGES 文件信息只支持英文字符。<br>两种格式都保留网格分面，不会重建原始设计历史或参数化特征；曲面仍由许多小平面组成。 | STEP is the modern exchange format. A closed model becomes a solid, so it is recommended.<br>IGES is older. Closed models are written as solids too, open ones as surfaces. Some CAD programs still show IGES as surfaces that must be sewn. Choose it only if the other side needs IGES. IGES file info supports English characters only.<br>Both keep the mesh facets and do not reconstruct the original design history or parametric features. Curved areas stay made of many small flat faces. | screens/help_screen.dart（动态键） |
 | `help.step_iges.title` | STEP 和 IGES 有什么区别 | STEP or IGES? | screens/help_screen.dart（动态键） |
 | `help.title` | 使用帮助 | Help | screens/help_screen.dart, screens/settings_screen.dart |
 | `help.units.body` | STL 文件不记录单位，App 按文件里的数值原样转换，不做缩放。大多数软件导出 STL 时用毫米，所以 CAD 里打开后通常也是毫米。如果打开后大了或小了 25.4 倍，说明原文件是英寸，在 CAD 里导入时选对单位即可。 | STL files carry no units. The app converts the numbers as they are, without scaling. Most tools export STL in millimetres, so the CAD file is usually in millimetres too. If the part is 25.4 times too big or small, the STL was in inches: pick the right unit when importing into CAD. | screens/help_screen.dart（动态键） |
@@ -283,6 +282,7 @@
 | `pro.feature.large` | 超过 {limit} 个面的大模型 | Models over {limit} faces | screens/paywall_screen.dart（动态键） |
 | `pro.free_note` | 免费：{limit} 个面以内的模型可导出 STEP。 | Free: STEP export for models up to {limit} faces. | screens/paywall_screen.dart |
 | `pro.later` | 以后再说 | Not now | screens/paywall_screen.dart |
+| `pro.not_active` | App Store 已处理购买，但 Pro 还没有生效。请稍后点“恢复购买”，无需再次付款。 | The App Store processed the purchase, but Pro is not active yet. Tap Restore Purchases later; there is no need to pay again. | screens/paywall_screen.dart |
 | `pro.nothing_to_restore` | 没有找到可恢复的购买 | No purchases to restore | screens/paywall_screen.dart |
 | `pro.pending` | 购买正在等待批准，批准后会自动解锁。 | Purchase pending approval. It will unlock automatically once approved. | screens/paywall_screen.dart |
 | `pro.price_loading` | 正在加载价格… | Loading price… | screens/paywall_screen.dart |

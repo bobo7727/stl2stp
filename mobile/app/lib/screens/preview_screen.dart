@@ -8,7 +8,6 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/mesh_viewer.dart';
 import 'converting_screen.dart';
-import 'memory_dialog.dart';
 import 'paywall_screen.dart';
 import 'flow.dart';
 import 'help_screen.dart';
@@ -65,17 +64,21 @@ class _PreviewScreenState extends State<PreviewScreen> {
   void _syncMeta() => _s = _s.copyWith(
       author: _meta[0].text, organization: _meta[1].text, product: _meta[2].text, description: _meta[3].text);
 
+  bool _checking = false;
+
   Future<void> _convert() async {
+    if (_checking) return; // a second tap while the store is still answering
     _syncMeta();
-    // The paywall may hand back changed (free) settings; use them from here on.
-    final allowed = await ensureAllowed(context, info.faces, _s);
-    if (allowed == null || !mounted) return;
-    if (allowed != _s) _set(allowed);
-    final checked = await ensureMemory(context, info.faces, _s);
+    _checking = true;
+    final ConvertSettings? checked;
+    try {
+      // May hand back changed settings (reduced, or a free alternative).
+      checked = await ensureConvertible(context, info.faces, _s);
+    } finally {
+      _checking = false;
+    }
     if (checked == null || !mounted) return;
     final state = AppScope.read(context);
-    // Final check on exactly the settings that will be converted.
-    if (state.limitFor(info.faces, checked) != null) return;
     if (checked != _s) _set(checked);
     state.rememberSettings(_s);
     final req = state.requestFor(info, _s);

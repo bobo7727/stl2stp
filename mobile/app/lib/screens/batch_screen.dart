@@ -16,10 +16,10 @@ import '../widgets/common.dart';
 import 'flow.dart';
 import 'paywall_screen.dart';
 
-/// Home entry for batch conversion: checks the entitlement, then picks files
-/// and opens [BatchScreen] (PLAN §8.1).
+/// Home entry for batch conversion: picks files and opens [BatchScreen]. The
+/// entitlement is checked at Start, after the page has shown which files this
+/// device can convert at all.
 Future<void> startBatchFlow(BuildContext context) async {
-  if (!await ensureBatchAllowed(context) || !context.mounted) return;
   final session = PickSession();
   final paths = await pickStls(context, session: session);
   if (paths.isEmpty || !context.mounted) return;
@@ -29,6 +29,8 @@ Future<void> startBatchFlow(BuildContext context) async {
 /// Shows the paywall until batch is allowed. A purchase is followed by a fresh
 /// check (§14c P10). Returns false when the user stays out.
 Future<bool> ensureBatchAllowed(BuildContext context) async {
+  await AppScope.read(context).purchase.confirmEntitlement();
+  if (!context.mounted) return false;
   for (var i = 0; i < 3; i++) {
     final hit = AppScope.read(context).batchLimit();
     if (hit == null) return true;
@@ -153,7 +155,10 @@ class _BatchScreenState extends State<BatchScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final t = Tokens.of(context);
-    final ready = _inputs.where((i) => i.faces != null).length;
+    final state = AppScope.of(context);
+    String? skip(BatchInput i) =>
+        i.faces == null ? null : batchSkipReason(i.faces!, _settings, state.memoryGuard, state.memoryBudgetBytes);
+    final ready = _inputs.where((i) => i.faces != null && skip(i) == null).length;
     return Scaffold(
       appBar: AppBar(title: Text(s.t('batch.title'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -179,7 +184,10 @@ class _BatchScreenState extends State<BatchScreen> {
               ListTile(
                 dense: true,
                 title: Text(i.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(formatBytes(i.size), style: TextStyle(color: t.label2)),
+                subtitle: switch (skip(i)) {
+                  final reason? => Text(s.t(reason), style: TextStyle(color: t.danger)),
+                  null => Text(formatBytes(i.size), style: TextStyle(color: t.label2)),
+                },
                 trailing: Text(
                     i.faces != null
                         ? s.t('batch.faces', {'faces': formatCount(i.faces!)})
@@ -272,7 +280,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       budgetBytes: state.memoryBudgetBytes,
       outputPathFor: state.outputPathFor,
       isAllowed: () => state.batchLimit() == null,
-      maxFacesNow: () => state.isPro ? null : state.limits.maxTriangles,
+      maxFacesNow: () => state.maxFacesNow,
       onFileDone: (item, r) {
         final bytes = File(r.outputPath).existsSync() ? File(r.outputPath).lengthSync() : 0;
         state.recordConversion();

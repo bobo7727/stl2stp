@@ -1,10 +1,12 @@
 import StoreKitTest
+import UIKit
 import XCTest
 
 /// Hosts `integration_test/store_screenshots_test.dart`, which is the app's Dart
 /// entry point in `tool/ios/store_screenshots.sh` and walks through the real
 /// pages. This side only supplies the store (prices from Products.storekit) and
-/// waits for the Dart side to finish. Skipped in every other RunnerTests run.
+/// waits for the Dart side to finish. It also tells the Dart side when the system
+/// share sheet is really up, which Flutter cannot see. Skipped in every other RunnerTests run.
 final class StoreScreenshotsTests: XCTestCase {
   private let shots = URL(fileURLWithPath: "/tmp/stl2stp-shots")
 
@@ -24,11 +26,28 @@ final class StoreScreenshotsTests: XCTestCase {
 
     let result = shots.appendingPathComponent("result.txt")
     let deadline = Date().addingTimeInterval(600)
+    let shareShown = shots.appendingPathComponent("share-shown")
     while !files.fileExists(atPath: result.path), Date() < deadline {
+      if !files.fileExists(atPath: shareShown.path), await Self.isShareSheetUp() {
+        try Data().write(to: shareShown)
+      }
       try await Task.sleep(nanoseconds: 500_000_000)
     }
     let text = (try? String(contentsOf: result, encoding: .utf8)) ?? "no result within 10 minutes"
     session.clearTransactions()
     XCTAssertEqual(text, "ok")
+  }
+
+  @MainActor private static func isShareSheetUp() -> Bool {
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+      for window in scene.windows {
+        var controller = window.rootViewController?.presentedViewController
+        while let shown = controller {
+          if shown is UIActivityViewController { return true }
+          controller = shown.presentedViewController
+        }
+      }
+    }
+    return false
   }
 }

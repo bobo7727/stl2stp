@@ -9,7 +9,7 @@
 
 ## `app/lib/screens/converting_screen.dart`
 
-- 文案键（8）：`cancel.confirm.body`、`cancel.confirm.no`、`cancel.confirm.title`、`cancel.confirm.yes`、`converting.cancel`、`converting.elapsed`、`converting.stage.${st.name}`、`converting.title`
+- 文案键（9）：`batch.stop.entitlement`、`cancel.confirm.body`、`cancel.confirm.no`、`cancel.confirm.title`、`cancel.confirm.yes`、`converting.cancel`、`converting.elapsed`、`converting.stage.${st.name}`、`converting.title`
 - widget Key（2）：`cancelButton`、`cancelYes`
 
 ## `app/lib/screens/core_load_error_screen.dart`
@@ -19,7 +19,7 @@
 
 ## `app/lib/screens/done_screen.dart`
 
-- 文案键（18）：`common.done`、`done.another`、`done.faces`、`done.iges_surfaces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`x.not_solid`、`x.repaired`、`x.verify_failed`
+- 文案键（17）：`common.done`、`done.another`、`done.faces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`x.not_solid`、`x.repaired`、`x.verify_failed`
 - widget Key（3）：`doneButton`、`doneTitle`、`shareButton`
 
 ## `app/lib/screens/error_screen.dart`
@@ -64,7 +64,7 @@
 
 ## `app/lib/screens/paywall_screen.dart`
 
-- 文案键（21）：`pro.buy`、`pro.cancelled`、`pro.failed`、`pro.feature.$k`、`pro.free_note`、`pro.later`、`pro.nothing_to_restore`、`pro.pending`、`pro.price_loading`、`pro.price_retry`、`pro.restore`、`pro.restored`、`pro.status.pro`、`pro.subtitle`、`pro.success`、`pro.title`、`pro.unavailable`、`pro.unverified`、`purchase.buying`、`purchase.mock_note`、`purchase.restoring`
+- 文案键（22）：`pro.buy`、`pro.cancelled`、`pro.failed`、`pro.feature.$k`、`pro.free_note`、`pro.later`、`pro.not_active`、`pro.nothing_to_restore`、`pro.pending`、`pro.price_loading`、`pro.price_retry`、`pro.restore`、`pro.restored`、`pro.status.pro`、`pro.subtitle`、`pro.success`、`pro.title`、`pro.unavailable`、`pro.unverified`、`purchase.buying`、`purchase.mock_note`、`purchase.restoring`
 - widget Key（6）：`buyButton`、`freeOption`、`laterButton`、`priceRetry`、`proTitle`、`restoreButton`
 
 ## `app/lib/screens/preview_screen.dart`

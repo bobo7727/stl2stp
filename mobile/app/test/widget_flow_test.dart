@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.text('IGES').first);
     await tester.pumpAndSettle();
     expect(find.text('转换为 IGES'), findsOneWidget);
-    expect(find.textContaining('IGES 在 CAD 中打开是一组曲面'), findsOneWidget);
+    expect(find.textContaining('封闭的模型会写成实体'), findsOneWidget);
     await tester.tap(find.text('STEP').first);
     await tester.pumpAndSettle();
 
@@ -176,11 +176,11 @@ void main() {
       expect(find.text(s.t('help.$id.title')), findsOneWidget);
     }
     await tester.scrollUntilVisible(find.text(s.t('help.faq.q1')), 300);
-    expect(find.textContaining('IGES 本来就是曲面格式'), findsOneWidget); // FAQ 1 expanded: "imports as surfaces"
+    expect(find.textContaining('有些 CAD 软件会把 IGES 当曲面打开'), findsOneWidget); // FAQ 1 expanded: "imports as surfaces"
     state.language = 'en';
     await tester.pumpAndSettle();
     expect(find.text('Help'), findsWidgets);
-    expect(find.textContaining('IGES is a surface format'), findsOneWidget);
+    expect(find.textContaining('some CAD programs open IGES as surfaces'), findsOneWidget);
   });
 
   testWidgets('help opens at a topic from the preview "?" button; estimate shows a range', (tester) async {

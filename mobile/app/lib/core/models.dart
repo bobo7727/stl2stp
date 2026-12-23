@@ -256,6 +256,14 @@ class ConvertRequest {
   /// face count before building CAD. Null = no check.
   final int? memoryBudgetBytes;
 
+  ConvertRequest withMaxFaces(int? limit) => ConvertRequest(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      settings: settings,
+      faces: faces,
+      maxFaces: limit,
+      memoryBudgetBytes: memoryBudgetBytes);
+
   List<Stage> get stages => [
         Stage.read,
         if (settings.simplify) Stage.simplify,
