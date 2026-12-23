@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.byKey(const Key('convertButton')));
     await pumpUntil(tester, find.byKey(const Key('doneTitle')));
     await shot(tester, '04_done_step');
-    expect(find.text('校验通过，文件可以正常打开'), findsOneWidget);
+    expect(find.text('校验通过，导出的文件可以重新读取'), findsOneWidget);
     final step = state.history.first.outputPath;
     final stepText = File(step).readAsStringSync();
     expect(stepText.startsWith('ISO-10303-21;'), isTrue);
@@ -268,10 +268,12 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '21_licenses');
     await tester.tap(find.byKey(const Key('occtLicenseText')));
-    await pumpUntil(tester, find.byKey(const Key('occtLicenseBody')), timeout: const Duration(seconds: 10));
+    await pumpUntil(tester, find.byKey(const Key('licenseBody')), timeout: const Duration(seconds: 10));
     await shot(tester, '22_occt_license_text');
-    expect(tester.widget<SelectableText>(find.byKey(const Key('occtLicenseBody'))).data, contains('Open CASCADE exception'));
+    expect(tester.widget<SelectableText>(find.byKey(const Key('licenseBody'))).data, contains('Open CASCADE exception'));
     navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.byKey(const Key('allLicenses')), find.byType(ListView).first, const Offset(0, -200));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('allLicenses')));
     await tester.pump(const Duration(seconds: 2));

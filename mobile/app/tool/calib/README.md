@@ -6,7 +6,9 @@ Results from the dev PC (WSL2 Ubuntu 20.04, gcc-10, OCCT 8.0.1, output on /mnt/d
 2026-10-21, second (idle-machine) session with closed meshes: `calib.csv`
 (`solids` = solids written; all 1), `calib2.csv`. The first session's numbers
 (busier machine, spheres still open) are kept as `busyRows` in the test. Coefficients fitted from them live in
-`lib/core/estimate.dart` (`Coefficients.calibrated`); `test/core_test.dart`
+`lib/core/estimate.dart` (`Coefficients.calibrated`); sizes come from `sizes.csv`
+(2026-12-23, bytes only: STEP files lost their redundant pcurves, so the `bytes`
+columns of the older CSVs are out of date); `test/core_test.dart`
 checks every measurement falls inside the predicted range.
 
     python3 calib.py  <path/to/stl2stp-cli> <out-dir> [mesh,...]   # ~15 min, one conversion at a time; optional mesh-name filter

@@ -145,75 +145,76 @@ void main() {
       expect(e.estimate(m, const ConvertSettings(mode: ConvertMode.sewing)).seconds.mid, greaterThan(base.seconds.mid));
       expect(e.estimate(m, const ConvertSettings(simplify: true, keepPercent: 50)).bytes.mid, lessThan(base.bytes.mid));
       expect(e.estimate(m, const ConvertSettings(verify: false)).seconds.mid, lessThan(base.seconds.mid));
-      expect(e.estimate(m, const ConvertSettings(format: ExportFormat.iges)).bytes.mid, lessThan(base.bytes.mid));
+      expect(e.estimate(m, const ConvertSettings(format: ExportFormat.iges)).bytes.mid, greaterThan(base.bytes.mid));
     });
   });
 
   group('estimate (calibrated)', () {
-    // Measured with stl2stp-cli on the reference PC (calib.csv, 2026-10-21):
+    // Measured with stl2stp-cli on the reference PC: seconds 2026-10-21 (calib.csv),
+    // bytes 2026-12-23 (sizes.csv; STEP no longer writes redundant pcurves):
     // (triangles, planeGroups, format, mode, merge, simplify%, seconds, bytes).
     // Spheres: planes = seg*(rings-2) + 2*seg; boxes: 6 planes.
     // Second session 2026-10-21, idle machine, closed meshes (every STEP read back as 1 solid).
     const rows = [
-      (4992, 2560, ExportFormat.step, ConvertMode.original, false, 100, 3.322, 11913055),
-      (4992, 2560, ExportFormat.step, ConvertMode.original, true, 100, 4.087, 7693635),
-      (4992, 2560, ExportFormat.step, ConvertMode.sewing, false, 100, 3.898, 12478255),
-      (4992, 2560, ExportFormat.iges, ConvertMode.original, false, 100, 1.655, 10121598),
-      (20224, 10240, ExportFormat.step, ConvertMode.original, false, 100, 14.066, 49054889),
-      (20224, 10240, ExportFormat.step, ConvertMode.original, true, 100, 16.879, 31712999),
-      (20224, 10240, ExportFormat.step, ConvertMode.sewing, false, 100, 16.996, 51389837),
-      (20224, 10240, ExportFormat.iges, ConvertMode.original, false, 100, 6.516, 41073885),
-      (20172, 6, ExportFormat.step, ConvertMode.original, false, 100, 13.764, 44572644),
-      (20172, 6, ExportFormat.step, ConvertMode.original, true, 100, 5.422, 15962),
-      (20172, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 16.996, 47356834),
-      (20172, 6, ExportFormat.iges, ConvertMode.original, false, 100, 6.129, 34498791),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 100, 37.061, 124095949),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 100, 44.32, 79353544),
-      (50000, 25200, ExportFormat.step, ConvertMode.sewing, false, 100, 46.27, 129756126),
-      (50000, 25200, ExportFormat.iges, ConvertMode.original, false, 100, 18.07, 101605995),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 50, 18.357, 60969351),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 50, 25.135, 48143913),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 25, 8.635, 30378141),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 25, 13.001, 27491022),
-      (20172, 6, ExportFormat.step, ConvertMode.original, false, 50, 8.708, 22178786),
-      (20172, 6, ExportFormat.step, ConvertMode.original, true, 50, 4.487, 16189),
-      (101760, 51200, ExportFormat.step, ConvertMode.original, false, 100, 82.011, 255264972),
-      (101760, 51200, ExportFormat.step, ConvertMode.original, true, 100, 95.376, 164016285),
-      (101760, 51200, ExportFormat.iges, ConvertMode.original, false, 100, 34.654, 206878212),
-      (99372, 6, ExportFormat.step, ConvertMode.original, false, 100, 79.055, 227487049),
-      (99372, 6, ExportFormat.step, ConvertMode.original, true, 100, 28.134, 15991),
-      (99372, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 99.323, 241037513),
-      (99372, 6, ExportFormat.iges, ConvertMode.original, false, 100, 33.495, 169964811),
+      (4992, 2560, ExportFormat.step, ConvertMode.original, false, 100, 3.322, 5178577),
+      (4992, 2560, ExportFormat.step, ConvertMode.original, true, 100, 4.087, 3225580),
+      (4992, 2560, ExportFormat.step, ConvertMode.sewing, false, 100, 3.898, 5151798),
+      (4992, 2560, ExportFormat.iges, ConvertMode.original, false, 100, 1.655, 10078182),
+      (20224, 10240, ExportFormat.step, ConvertMode.original, false, 100, 14.066, 21776478),
+      (20224, 10240, ExportFormat.step, ConvertMode.original, true, 100, 16.879, 13392432),
+      (20224, 10240, ExportFormat.step, ConvertMode.sewing, false, 100, 16.996, 21641508),
+      (20224, 10240, ExportFormat.iges, ConvertMode.original, false, 100, 6.516, 40936590),
+      (20172, 6, ExportFormat.step, ConvertMode.original, false, 100, 13.764, 18447588),
+      (20172, 6, ExportFormat.step, ConvertMode.original, true, 100, 5.422, 6776),
+      (20172, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 16.996, 18256358),
+      (20172, 6, ExportFormat.iges, ConvertMode.original, false, 100, 6.129, 38256786),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 100, 37.061, 54163660),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 100, 44.32, 33354361),
+      (50000, 25200, ExportFormat.step, ConvertMode.sewing, false, 100, 46.27, 53849735),
+      (50000, 25200, ExportFormat.iges, ConvertMode.original, false, 100, 18.07, 101386971),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 50, 18.357, 27143320),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 50, 25.135, 20995060),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 25, 8.635, 13483069),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 25, 13.001, 12086118),
+      (20172, 6, ExportFormat.step, ConvertMode.original, false, 50, 8.708, 9102742),
+      (20172, 6, ExportFormat.step, ConvertMode.original, true, 50, 4.487, 6916),
+      (101760, 51200, ExportFormat.step, ConvertMode.original, false, 100, 82.011, 112876520),
+      (101760, 51200, ExportFormat.step, ConvertMode.original, true, 100, 95.376, 68649995),
+      (101760, 51200, ExportFormat.iges, ConvertMode.original, false, 100, 34.654, 206615448),
+      (99372, 6, ExportFormat.step, ConvertMode.original, false, 100, 79.055, 94013913),
+      (99372, 6, ExportFormat.step, ConvertMode.original, true, 100, 28.134, 6777),
+      (99372, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 99.323, 93037419),
+      (99372, 6, ExportFormat.iges, ConvertMode.original, false, 100, 33.495, 189019818),
     ];
 
     // First session the same day while other builds were running (1.1–1.9× slower; spheres were
-    // still open meshes from the old generator). Must stay inside the range incl. device spread.
+    // still open meshes from the old generator). Time only. Must stay inside the range incl. device spread.
     const busyRows = [
-      (4992, 2560, ExportFormat.step, ConvertMode.original, false, 100, 6.013, 11944484),
-      (4992, 2560, ExportFormat.step, ConvertMode.original, true, 100, 6.798, 7725064),
-      (4992, 2560, ExportFormat.step, ConvertMode.sewing, false, 100, 6.992, 12480362),
-      (4992, 2560, ExportFormat.iges, ConvertMode.original, false, 100, 3.188, 10131885),
-      (20224, 10240, ExportFormat.step, ConvertMode.original, false, 100, 21.921, 49118546),
-      (20224, 10240, ExportFormat.step, ConvertMode.original, true, 100, 19.924, 31776656),
-      (20224, 10240, ExportFormat.step, ConvertMode.sewing, false, 100, 22.936, 51394860),
-      (20224, 10240, ExportFormat.iges, ConvertMode.original, false, 100, 11.172, 41094540),
-      (20172, 6, ExportFormat.step, ConvertMode.original, false, 100, 19.563, 44572644),
-      (20172, 6, ExportFormat.step, ConvertMode.original, true, 100, 7.232, 15962),
-      (20172, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 28.774, 47356834),
-      (20172, 6, ExportFormat.iges, ConvertMode.original, false, 100, 10.908, 34498791),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 100, 66.814, 124198488),
-      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 100, 63.62, 79456083),
-      (50000, 25200, ExportFormat.step, ConvertMode.sewing, false, 100, 55.616, 129763545),
-      (50000, 25200, ExportFormat.iges, ConvertMode.original, false, 100, 25.199, 101638314),
-      (20172, 6, ExportFormat.step, ConvertMode.original, false, 50, 9.89, 22178786),
-      (20172, 6, ExportFormat.step, ConvertMode.original, true, 50, 5.168, 16189),
-      (101760, 51200, ExportFormat.step, ConvertMode.original, false, 100, 116.975, 255428633),
-      (101760, 51200, ExportFormat.step, ConvertMode.original, true, 100, 108.462, 164179946),
-      (101760, 51200, ExportFormat.iges, ConvertMode.original, false, 100, 55.973, 206929971),
-      (99372, 6, ExportFormat.step, ConvertMode.original, false, 100, 134.004, 227487049),
-      (99372, 6, ExportFormat.step, ConvertMode.original, true, 100, 31.08, 15991),
-      (99372, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 131.064, 241037513),
-      (99372, 6, ExportFormat.iges, ConvertMode.original, false, 100, 50.162, 169964811),
+      (4992, 2560, ExportFormat.step, ConvertMode.original, false, 100, 6.013),
+      (4992, 2560, ExportFormat.step, ConvertMode.original, true, 100, 6.798),
+      (4992, 2560, ExportFormat.step, ConvertMode.sewing, false, 100, 6.992),
+      (4992, 2560, ExportFormat.iges, ConvertMode.original, false, 100, 3.188),
+      (20224, 10240, ExportFormat.step, ConvertMode.original, false, 100, 21.921),
+      (20224, 10240, ExportFormat.step, ConvertMode.original, true, 100, 19.924),
+      (20224, 10240, ExportFormat.step, ConvertMode.sewing, false, 100, 22.936),
+      (20224, 10240, ExportFormat.iges, ConvertMode.original, false, 100, 11.172),
+      (20172, 6, ExportFormat.step, ConvertMode.original, false, 100, 19.563),
+      (20172, 6, ExportFormat.step, ConvertMode.original, true, 100, 7.232),
+      (20172, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 28.774),
+      (20172, 6, ExportFormat.iges, ConvertMode.original, false, 100, 10.908),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, false, 100, 66.814),
+      (50000, 25200, ExportFormat.step, ConvertMode.original, true, 100, 63.62),
+      (50000, 25200, ExportFormat.step, ConvertMode.sewing, false, 100, 55.616),
+      (50000, 25200, ExportFormat.iges, ConvertMode.original, false, 100, 25.199),
+      (20172, 6, ExportFormat.step, ConvertMode.original, false, 50, 9.89),
+      (20172, 6, ExportFormat.step, ConvertMode.original, true, 50, 5.168),
+      (101760, 51200, ExportFormat.step, ConvertMode.original, false, 100, 116.975),
+      (101760, 51200, ExportFormat.step, ConvertMode.original, true, 100, 108.462),
+      (101760, 51200, ExportFormat.iges, ConvertMode.original, false, 100, 55.973),
+      (99372, 6, ExportFormat.step, ConvertMode.original, false, 100, 134.004),
+      (99372, 6, ExportFormat.step, ConvertMode.original, true, 100, 31.08),
+      (99372, 6, ExportFormat.step, ConvertMode.sewing, false, 100, 131.064),
+      (99372, 6, ExportFormat.iges, ConvertMode.original, false, 100, 50.162),
     ];
 
     ConvertSettings settingsFor(ExportFormat f, ConvertMode mode, bool merge, int pct) => ConvertSettings(
@@ -231,11 +232,10 @@ void main() {
 
     test('busy-machine measurements lie inside the range including device spread', () {
       const e = Estimator(deviceFactor: 1); // default deviceLo/deviceHi 0.75/1.5
-      for (final (n, planes, f, mode, merge, pct, secs, bytes) in busyRows) {
+      for (final (n, planes, f, mode, merge, pct, secs) in busyRows) {
         final est = e.estimate(MeshStats(n, planeGroups: planes), settingsFor(f, mode, merge, pct));
         final tag = '$n $f $mode merge=$merge $pct%';
         expect(secs, inInclusiveRange(est.seconds.lo, est.seconds.hi), reason: 'busy time $tag: ${est.seconds}');
-        expect(bytes.toDouble(), inInclusiveRange(est.bytes.lo, est.bytes.hi), reason: 'busy size $tag: ${est.bytes}');
       }
     });
 
@@ -247,6 +247,13 @@ void main() {
         expect(est.seconds.mid / secs, inInclusiveRange(0.65, 1.35), reason: '$n $f $mode $merge $pct');
         expect(est.bytes.mid / bytes, inInclusiveRange(0.8, 1.2), reason: '$n $f $mode $merge $pct');
       }
+    });
+
+    test('sample gear of the store screenshots: size within 10 %', () {
+      const m = MeshStats(7920);
+      expect(const Estimator().estimate(m, const ConvertSettings()).bytes.mid, closeTo(7821394, 782139));
+      expect(const Estimator().estimate(m, const ConvertSettings(format: ExportFormat.iges)).bytes.mid,
+          closeTo(15531264, 1553126));
     });
 
     test('device factor scales time but not size', () {
@@ -294,9 +301,9 @@ void main() {
     Map<String, String> load(String code) =>
         (jsonDecode(File('assets/i18n/$code.json').readAsStringSync()) as Map).cast<String, String>();
 
-    test('zh and en have the same 200 keys and placeholders', () {
+    test('zh and en have the same 177 keys and placeholders', () {
       final zh = load('zh'), en = load('en');
-      expect(zh.length, 200);
+      expect(zh.length, 177);
       expect(zh.keys.toSet(), en.keys.toSet());
       final ph = RegExp(r'\{(\w+)\}');
       for (final k in zh.keys) {

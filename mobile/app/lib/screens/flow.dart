@@ -232,7 +232,8 @@ OverlayEntry _showLoading(BuildContext context, String text) {
 ///
 /// iOS/Android/macOS: system share sheet via share_plus. iPad requires an
 /// anchor rect for the popover; when [origin] is null the calling widget's
-/// bounds are used. Linux/Windows: no share sheet, the path is copied.
+/// bounds are used. Linux/Windows: no share sheet, the path is copied. On
+/// phones the path is inside the app's sandbox, so it is never shown.
 Future<void> shareFile(BuildContext context, String path, {Rect? origin}) async {
   final s = S.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -240,12 +241,15 @@ Future<void> shareFile(BuildContext context, String path, {Rect? origin}) async 
     final box = context.findRenderObject();
     if (box is RenderBox && box.hasSize) origin = box.localToGlobal(Offset.zero) & box.size;
   }
+  if (!(Platform.isIOS || Platform.isAndroid || Platform.isMacOS)) {
+    await Clipboard.setData(ClipboardData(text: path));
+    messenger.showSnackBar(SnackBar(content: Text(s.t('x.share_unavailable'))));
+    return;
+  }
   try {
-    if (!(Platform.isIOS || Platform.isAndroid || Platform.isMacOS)) throw UnsupportedError('desktop');
     await SharePlus.instance.share(ShareParams(files: [XFile(path)], sharePositionOrigin: origin));
   } catch (_) {
-    await Clipboard.setData(ClipboardData(text: path));
-    messenger.showSnackBar(SnackBar(content: Text('${s.t('x.share_unavailable')}\n$path')));
+    messenger.showSnackBar(SnackBar(content: Text(s.t('x.share_failed'))));
   }
 }
 
@@ -257,11 +261,12 @@ Future<void> saveToFiles(BuildContext context, String path) async {
     final bytes = await File(path).readAsBytes();
     final uri = await FilePicker.saveFile(fileName: p.basename(path), bytes: bytes);
     if (uri != null) {
-      messenger.showSnackBar(SnackBar(content: Text(s.t('x.saved_to', {'path': uri.toFilePath()}))));
+      // Name only: the full path means nothing to the user on a phone.
+      final name = uri.isScheme('content') || uri.pathSegments.isEmpty ? p.basename(path) : uri.pathSegments.last;
+      messenger.showSnackBar(SnackBar(content: Text(s.t('x.saved_to', {'name': name}))));
     }
-  } catch (e) {
-    await Clipboard.setData(ClipboardData(text: path));
-    messenger.showSnackBar(SnackBar(content: Text('${s.t('x.output_path')}: $path (${s.t('x.copied')})')));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(s.t('x.save_failed'))));
   }
 }
 

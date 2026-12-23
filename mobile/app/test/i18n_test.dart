@@ -42,7 +42,7 @@ void main() {
     });
 
     test('purchase, restore, tip and error strings are all translated', () {
-      final keys = en.keys.where((k) => RegExp(r'^(support|purchase|paywall|settings\.purchase|x\.reset_purchase)').hasMatch(k));
+      final keys = en.keys.where((k) => RegExp(r'^(support|purchase|pro\.|settings\.purchase|x\.reset_purchase)').hasMatch(k));
       expect(keys.length, greaterThan(20));
       for (final k in keys) {
         expect(_cjk.hasMatch(en[k]!), isFalse, reason: k);

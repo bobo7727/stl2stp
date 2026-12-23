@@ -122,6 +122,7 @@ void main() {
       final s = IosStoreService(await _prefs());
       await s.init();
       native.buyGate = Completer();
+      native.buyProReply = {'outcome': 'success', 'pro': true};
       final first = s.buyPro();
       expect((await s.buyTip(tipSmallProductId)).outcome, TipOutcome.busy);
       expect((await s.buyPro()).outcome, PurchaseOutcome.busy);

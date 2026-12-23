@@ -7,6 +7,7 @@ import '../purchase/purchase.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import 'memory_dialog.dart';
 
 /// Shows a purchase/restore result as a snackbar. Returns true if Pro is now unlocked.
 bool showPurchaseResult(BuildContext context, PurchaseResult r) {
@@ -20,6 +21,7 @@ bool showPurchaseResult(BuildContext context, PurchaseResult r) {
     PurchaseOutcome.unavailable => s.t('pro.unavailable'),
     PurchaseOutcome.unverified => s.t('pro.unverified'),
     PurchaseOutcome.failed => s.t('pro.failed', {'msg': r.message ?? ''}),
+    PurchaseOutcome.notActive => s.t('pro.not_active'),
     PurchaseOutcome.busy => null,
   };
   if (msg != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -209,11 +211,27 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 }
 
+/// Every check before a conversion, in this order: what the device can hold,
+/// then what is free, so nobody pays for a file that cannot be converted here.
+/// Returns the settings to convert with, or null to stay where the user is.
+Future<ConvertSettings?> ensureConvertible(BuildContext context, int faces, ConvertSettings settings) async {
+  final fits = await ensureMemory(context, faces, settings);
+  if (fits == null || !context.mounted) return null;
+  final allowed = await ensureAllowed(context, faces, fits);
+  if (allowed == null || !context.mounted) return null;
+  // The paywall may hand back other (free) settings: check exactly those.
+  final checked = allowed == fits ? allowed : await ensureMemory(context, faces, allowed);
+  if (checked == null || !context.mounted) return null;
+  return AppScope.read(context).limitFor(faces, checked) == null ? checked : null;
+}
+
 /// Checks the free-tier limits for [settings] before converting. Returns the
 /// settings to convert with, or null if the user stays on the preview. A free
 /// alternative or a purchase is always followed by a fresh check of ALL limits
 /// on the final settings, so nothing is waved through by having tapped a button.
 Future<ConvertSettings?> ensureAllowed(BuildContext context, int faces, ConvertSettings settings) async {
+  await AppScope.read(context).purchase.confirmEntitlement();
+  if (!context.mounted) return null;
   var cur = settings;
   for (var i = 0; i < 4; i++) {
     final hit = AppScope.read(context).limitFor(faces, cur);

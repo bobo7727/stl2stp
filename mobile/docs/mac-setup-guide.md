@@ -241,7 +241,7 @@ flutter run -d "iPhone 16"            # 名称以 flutter devices 显示为准
 
 - iOS 上“分享…”打开系统分享面板（微信、QQ、隔空投送、存到“文件”等），不需要额外配置。
 - iPad 上分享面板以弹出框形式出现，代码已经给了锚点位置；在 iPad 模拟器上点一次“分享…”确认不会崩溃。
-- `Info.plist` 已声明 STL 文档类型（UTI `com.stl2stp.stl`）。App 能不能出现在微信、“文件”等 App 的“用其他应用打开”列表里，要在真机上验证。
+- 首发不支持从其他 App“用其他应用打开”：`Info.plist` 没有 `CFBundleDocumentTypes`，只保留文件选择器识别 `.stl` 用的导入类型 `com.stl2stp.stl`。用户在 App 里点“导入 STL 文件”，从“文件”里选。
 
 ### 9.3 后台转换与内存警告
 

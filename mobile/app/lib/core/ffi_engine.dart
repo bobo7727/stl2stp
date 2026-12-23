@@ -39,11 +39,28 @@ class NativeCancelToken implements CancelToken {
 
 /// Real engine: calls stl2stp-core through dart:ffi on a background isolate.
 class FfiEngine implements ConversionEngine {
-  FfiEngine._(this.libraryPath);
+  FfiEngine._(this.libraryPath)
+      : _worker = _convertWorker,
+        _cleanupLimit = const Duration(seconds: 60);
 
-  /// Does not open a library. Tests use this to stand in for a successful load.
+  /// Does not open a library. Tests use this to stand in for a successful load,
+  /// optionally with their own [worker] isolate entry point.
   @visibleForTesting
-  FfiEngine.testInstance() : libraryPath = null;
+  FfiEngine.testInstance(
+      {void Function(Map<String, Object?>) worker = _convertWorker, Duration cleanupLimit = const Duration(seconds: 60)})
+      : libraryPath = null,
+        _worker = worker,
+        _cleanupLimit = cleanupLimit;
+
+  final void Function(Map<String, Object?>) _worker;
+
+  /// How long [convert] waits for the worker to free its native memory before
+  /// it hands back the result anyway. The engine stays busy in that case.
+  final Duration _cleanupLimit;
+
+  /// True from the start of a worker until its isolate has really exited, i.e.
+  /// its native handle and buffers are freed. No conversion starts meanwhile.
+  bool _workerAlive = false;
 
   /// Path of the opened library, or null when linked into the process (iOS).
   final String? libraryPath;
@@ -117,6 +134,12 @@ class FfiEngine implements ConversionEngine {
   @override
   Future<ConvertResult> convert(ConvertRequest request,
       {required void Function(ConvertProgress) onProgress, required CancelToken cancel}) async {
+    if (_workerAlive) {
+      return ConvertResult(
+          status: CoreStatus.errorBusy,
+          outputPath: request.outputPath,
+          message: 'the previous conversion has not released its memory yet');
+    }
     final token = cancel as NativeCancelToken;
     final port = ReceivePort();
     final errPort = ReceivePort();
@@ -180,22 +203,33 @@ class FfiEngine implements ConversionEngine {
       }
     });
     exitPort.listen((_) {
+      _workerAlive = false;
+      exitPort.close();
       if (!exited.isCompleted) exited.complete();
       if (!done.isCompleted) {
         done.complete(ConvertResult(
             status: CoreStatus.errorInternal, outputPath: request.outputPath, message: 'worker exited'));
       }
     });
-    await Isolate.spawn(_convertWorker, args, onError: errPort.sendPort, onExit: exitPort.sendPort);
     try {
+      _workerAlive = true;
+      try {
+        await Isolate.spawn(_worker, args, onError: errPort.sendPort, onExit: exitPort.sendPort);
+      } catch (e) {
+        // Never started, so there is nothing to clean up.
+        _workerAlive = false;
+        exitPort.close();
+        return ConvertResult(
+            status: CoreStatus.errorInternal, outputPath: request.outputPath, message: 'worker not started: $e');
+      }
       final r = await done.future;
       // The worker sends 'done' before it destroys the native handle and frees
       // its buffers. Wait for the isolate to exit so a conversion is only
       // "finished" once its native resources are released (batch runs the next
       // file straight after this one).
-      // No timeout: returning early would let the next conversion start while
-      // this one's native handle and buffers still exist.
-      await resultAfterExit(Future.value(r), exited.future);
+      // If cleanup never ends the caller still gets its result, but the engine
+      // refuses further work (errorBusy) until the worker is really gone.
+      await exited.future.timeout(_cleanupLimit, onTimeout: () {});
       if (!r.ok) {
         try {
           final f = File(request.outputPath);
@@ -206,19 +240,9 @@ class FfiEngine implements ConversionEngine {
     } finally {
       port.close();
       errPort.close();
-      exitPort.close();
+      // exitPort stays open until the worker exits; its listener closes it.
     }
   }
-}
-
-/// Completes with [result] only once the worker isolate has exited, i.e. its
-/// native handle and buffers are freed. There is deliberately no timeout: a
-/// timeout would report "finished" while cleanup is still outstanding.
-@visibleForTesting
-Future<T> resultAfterExit<T>(Future<T> result, Future<void> exited) async {
-  final r = await result;
-  await exited;
-  return r;
 }
 
 DynamicLibrary _open(String? path) => path == null ? DynamicLibrary.process() : DynamicLibrary.open(path);

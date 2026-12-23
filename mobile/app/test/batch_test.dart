@@ -10,7 +10,6 @@ import 'package:stl2stp_app/app.dart';
 import 'package:stl2stp_app/batch/batch_runner.dart';
 import 'package:stl2stp_app/core/demo_engine.dart';
 import 'package:stl2stp_app/core/engine.dart';
-import 'package:stl2stp_app/core/ffi_engine.dart' show resultAfterExit;
 import 'package:stl2stp_app/screens/converting_screen.dart';
 import 'package:stl2stp_app/core/memory_guard.dart';
 import 'package:stl2stp_app/core/real_mesh_check.dart';
@@ -323,30 +322,24 @@ void main() {
       await S.preload();
       SharedPreferences.setMockInitialValues({'onboardingSeen': true, 'language': 'zh'});
       final prefs = await SharedPreferences.getInstance();
-      final st = AppState(engine: DemoEngine(stepDelay: Duration.zero), prefs: prefs, outputDir: out);
+      // The engine counts the real mesh: a header can promise fewer faces.
+      final st = AppState(
+          engine: DemoEngine(stepDelay: Duration.zero, failWith: CoreStatus.errorFreeLimit),
+          prefs: prefs,
+          outputDir: out,
+          limits: FreeTierLimits.release);
       final model = LoadedModel(
           const MeshInfo(
               path: 'x', fileName: 'x.stl', fileSize: 1, faces: 100, vertices: 1, edges: 1, min: [0, 0, 0], max: [1, 1, 1], isAscii: false),
           null);
       final req = ConvertRequest(
-          inputPath: 'x', outputPath: '${out.path}/o.step', settings: const ConvertSettings(), faces: 100, maxFaces: 40);
+          inputPath: 'x', outputPath: '${out.path}/o.step', settings: const ConvertSettings(), faces: 100);
       await tester.pumpWidget(Stl2StpApp(state: st, homeOverride: ConvertingScreen(request: req, model: model)));
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.text('简化后仍超过免费上限'), findsOneWidget);
       expect(st.history, isEmpty);
-    });
-
-    test('a conversion is not finished until the worker has exited, however long that takes', () async {
-      final exited = Completer<void>();
-      var finished = false;
-      final f = resultAfterExit(Future.value(1), exited.future).then((v) => finished = true);
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(finished, isFalse);
-      exited.complete();
-      await f;
-      expect(finished, isTrue);
     });
   });
 
@@ -434,7 +427,7 @@ void main() {
       expect(st.batchLimit()!.kind, LimitKind.batch);
     });
 
-    testWidgets('free user tapping the batch entry sees the paywall, not the picker', (tester) async {
+    testWidgets('free user tapping the batch entry picks files first; the paywall waits for Start', (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 1400));
       await S.preload();
       final (st, _) = await makeState();
@@ -443,8 +436,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('batchButton')));
       await tester.tap(find.byKey(const Key('batchButton')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('proTitle')), findsOneWidget);
-      expect(find.text('Converting several files at once is part of Pro.'), findsOneWidget);
+      expect(find.byKey(const Key('pathField')), findsOneWidget);
+      expect(find.byKey(const Key('proTitle')), findsNothing);
     });
 
     Future<(AppState, GateEngine, List<String>)> setupWithFiles(WidgetTester tester, {bool pro = true}) async {
@@ -464,6 +457,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       return (st, e, paths);
     }
+
+    testWidgets('free user pressing Start is told that batch is part of Pro', (tester) async {
+      final (st, _, paths) = await setupWithFiles(tester, pro: false);
+      await tester.pumpWidget(Stl2StpApp(state: st, homeOverride: BatchScreen(paths: paths)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('batchStart')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('proTitle')), findsOneWidget);
+      expect(find.text('Converting several files at once is part of Pro.'), findsOneWidget);
+    });
 
     testWidgets('picker unavailable: a second file can still be added (path dialog)', (tester) async {
       final (_, _, paths) = await setupWithFiles(tester);

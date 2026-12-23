@@ -272,9 +272,7 @@ V.settings = () => { const row=(i,c,k,val,go)=>`<div class="cell has-ic tap" ${g
 V.licenses = () => `<div class="screen">${status()}${nav(t('licenses.title'), backBtn('settings', t('settings.title')))}
  <div class="content" style="padding-top:8px"><div class="group"><div class="cell" style="display:block"><div class="t-headline">${t('licenses.occt.name')}</div><div class="t-foot c2" style="margin:2px 0 8px">${t('licenses.occt.license')}</div>
   <div class="t-sub">${t('licenses.occt.notice')}</div></div><div class="cell tap"><div class="grow t-body ca">${t('licenses.full_text')}</div><span class="chev">${ic('chevR')}</span></div></div>
- <div class="banner warn" style="margin-top:10px">${ic('warn')}<div>${t('licenses.occt.compliance_todo')}</div></div>
- <div class="group" style="margin-top:22px"><div class="cell" style="display:block"><div class="t-headline">${t('licenses.core.name')}</div><div class="t-foot c2">${t('licenses.core.license')}</div></div>
-  <div class="cell"><div class="t-sub c2">${t('licenses.others')}</div></div></div></div>${homebar()}</div>`;
+ <div class="group" style="margin-top:22px"><div class="cell" style="display:block"><div class="t-headline">${t('licenses.core.name')}</div><div class="t-foot c2">${t('licenses.core.license')}</div></div></div></div>${homebar()}</div>`;
 
 V.paywall = () => `<div class="screen">${status()}<div class="nav"><span></span><button class="navbtn" data-go="settings" aria-label="${t('common.close')}">${ic('x')}</button></div>
  <div class="content" style="display:flex;flex-direction:column">

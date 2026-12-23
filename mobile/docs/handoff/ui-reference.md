@@ -106,7 +106,7 @@ flowchart TD
 | 选项 | 默认 | 作用 |
 |---|---|---|
 | STEP | **默认**（可在设置里改默认格式） | 实体；可校验；中文文件信息无损 |
-| IGES | | 曲面集合（打开后需在 CAD 里缝合）；不校验；文件信息只保留 ASCII。选中后显示蓝色提示 `warn.iges.surfaces` |
+| IGES | | 封闭模型写成实体、不封闭的写成曲面（有些 CAD 打开仍只显示曲面）；不校验；文件信息只保留 ASCII。选中后显示蓝色提示 `warn.iges.surfaces` |
 
 Key `formatSegment`；说明文字 `export.format.step.desc` / `iges.desc`；右侧 `?` 跳到帮助“STEP 和 IGES 有什么区别”。
 
@@ -138,7 +138,7 @@ Key `formatSegment`；说明文字 `export.format.step.desc` / `iges.desc`；右
 ### 4.5 底部估算和转换按钮
 
 - 估算行（Key `estimateLine`）：“预计用时{time}，文件约 {size}”，右侧小字“估算值，实际以设备为准”。`{time}` 按范围选择文案：`estimate.under_1s`（不到 1 秒）、`est.range_seconds`（约 a–b 秒）、`est.range_seconds_minutes`、`est.range_minutes`。随所有选项实时变化。模型和系数见 [operations.md §2](operations.md#2-估算与内存模型的系数及重新标定)。
-- 转换按钮（Key `convertButton`）：“转换为 STEP / IGES”（`convert.button`）。点按依次做：免费额度检查（可能弹购买页）→ 内存预检（可能弹对话框）→ 记住设置 → 进入转换中页。
+- 转换按钮（Key `convertButton`）：“转换为 STEP / IGES”（`convert.button`）。点按依次做：内存预检（可能弹对话框，设备转不了就到此为止，不弹购买页）→ 等 StoreKit 确认 Pro（最多 5 秒）→ 免费额度检查（可能弹购买页）→ 记住设置 → 进入转换中页。
 
 ## 5. 内存预检对话框
 
@@ -177,7 +177,7 @@ Key `formatSegment`；说明文字 `export.format.step.desc` / `iges.desc`；右
 |---|---|---|
 | 右上“完成” | 回到首页 | `common.done` / `doneButton` |
 | 绿色对勾 + “转换完成” | | `done.title` / `doneTitle` |
-| 结果卡片 | 格式标签 + 文件名；文件大小、用时（< 10 s 保留一位小数）、实体数（IGES 显示“—”）、CAD 面数 | `done.size`、`done.time`、`done.solids`、`done.faces` |
+| 结果卡片 | 格式标签 + 文件名；文件大小、用时（< 10 s 保留一位小数）、实体数、CAD 面数 | `done.size`、`done.time`、`done.solids`、`done.faces` |
 | 横幅（按顺序） | 见下表 | |
 | “分享…” | iOS/Android 系统分享面板；桌面上把路径复制到剪贴板并提示 | `done.share` / `shareButton`、`x.share_unavailable` |
 | “存到‘文件’” | 系统保存对话框；不可用时复制路径 | `done.save`、`x.saved_to`、`x.output_path`、`x.copied` |
@@ -188,7 +188,7 @@ Key `formatSegment`；说明文字 `export.format.step.desc` / `iges.desc`；右
 
 | 条件 | 横幅 | 颜色 |
 |---|---|---|
-| IGES | `done.iges_surfaces`“IGES 打开后是曲面，需要在 CAD 中缝合成实体” | 蓝 |
+| IGES | `done.verify_off`“未校验”（IGES 不校验；不封闭时另有黄色 `x.not_solid`） | 蓝 |
 | STEP 且校验通过 | `done.verify_ok` | 绿 |
 | STEP 且校验未通过 | `x.verify_failed`“校验未通过，建议换‘更严格’方式再转一次” | 黄 |
 | 关闭了校验 | `done.verify_off`“未校验” | 灰 |

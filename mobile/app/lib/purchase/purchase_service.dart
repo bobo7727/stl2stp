@@ -22,7 +22,19 @@ class ProductInfo {
   final String? priceLabel;
 }
 
-enum PurchaseOutcome { success, restored, nothingToRestore, cancelled, pending, failed, unavailable, unverified, busy }
+/// [notActive]: the store took the purchase, but Pro is not on yet. Never shown as a success.
+enum PurchaseOutcome {
+  success,
+  restored,
+  nothingToRestore,
+  cancelled,
+  pending,
+  failed,
+  unavailable,
+  unverified,
+  busy,
+  notActive,
+}
 
 @immutable
 class PurchaseResult {
@@ -59,6 +71,11 @@ abstract class PurchaseService extends ChangeNotifier {
   Future<PurchaseResult> buyPro();
 
   Future<PurchaseResult> restore();
+
+  /// Waits until [isPro] is the store's own answer rather than a saved one.
+  /// Call before anything Pro decides. Returns quietly when the store cannot
+  /// answer; [isPro] is then the last known state. Default: already settled.
+  Future<void> confirmEntitlement() async {}
 
   /// Re-reads the entitlement without any App Store sync or prompt (called
   /// when the app returns to the foreground). Default: nothing to refresh.

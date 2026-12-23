@@ -14,6 +14,13 @@ import StoreKit
 actor StoreCoordinator {
   static let shared = StoreCoordinator()
 
+  /// Reads the Pro entitlement; replaced only in tests.
+  private let readPro: @Sendable () async -> Bool
+
+  init(readPro: @escaping @Sendable () async -> Bool = { await StoreCoordinator.isEntitledToPro() }) {
+    self.readPro = readPro
+  }
+
   static let proID = "com.stl2stp.app.pro"
   /// Only the first-release tip is queried and shown. Replay handles every id
   /// here so an unfinished transaction is never left hanging.
@@ -23,6 +30,8 @@ actor StoreCoordinator {
   private var buying = false
   /// Last computed Pro entitlement.
   private var proActive = false
+  private var readsStarted = 0
+  private var newestRead = 0
   private var handledTips = Set<String>()
   private var announcedUnverified = Set<UInt64>()
   private var updatesTask: Task<Void, Never>?
@@ -92,8 +101,21 @@ actor StoreCoordinator {
 
   private func proEvent() -> [String: Any] { ["type": "pro", "pro": proActive] }
 
-  /// currentEntitlements is the single source of truth for Pro.
+  /// Readings may overlap (a purchase, an update, a foreground refresh). A slower,
+  /// older one never replaces a newer one, and one that hangs blocks nobody else.
   private func recomputePro() async {
+    readsStarted += 1
+    let read = readsStarted
+    let active = await readPro()
+    guard read > newestRead else { return }
+    newestRead = read
+    let changed = active != proActive
+    proActive = active
+    if changed { emit(proEvent()) }
+  }
+
+  /// currentEntitlements is the single source of truth for Pro.
+  static func isEntitledToPro() async -> Bool {
     var active = false
     for await result in Transaction.currentEntitlements {
       guard case .verified(let t) = result,
@@ -103,9 +125,7 @@ actor StoreCoordinator {
       else { continue }
       active = true
     }
-    let changed = active != proActive
-    proActive = active
-    if changed { emit(proEvent()) }
+    return active
   }
 
   func buyTip(productId: String) async -> [String: Any] {
@@ -129,6 +149,10 @@ actor StoreCoordinator {
       switch try await product.purchase() {
       case .success(let verification):
         let handled = await handle(verification, announce: false)
+        if handled == .pro && expect == .pro {
+          // Only the recomputed entitlement is a success, and it travels with the reply.
+          return ["outcome": proActive ? "success" : "notActive", "pro": proActive]
+        }
         if handled == expect { return ["outcome": "success"] }
         if handled == .unverified { return ["outcome": "unverified"] }
         return ["outcome": "failed", "message": "unrecognised transaction"]
@@ -163,7 +187,9 @@ actor StoreCoordinator {
       guard t.productType == .nonConsumable else { return .ignored }
       // Recompute first (a refund/revocation arrives here too), then finish.
       await recomputePro()
-      await t.finish()
+      // Paid but not listed as an entitlement yet: left unfinished, so StoreKit
+      // delivers it again at the next launch.
+      if proActive || t.revocationDate != nil { await t.finish() }
       return .pro
     }
     if Self.tipIDs.contains(t.productID) {

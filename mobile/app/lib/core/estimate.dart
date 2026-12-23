@@ -14,6 +14,10 @@ import 'models.dart';
 /// while other builds ran was 1.1–1.9× slower; that stays inside the range once
 /// the device spread ([Estimator.deviceHi]) is included.
 ///
+/// Sizes were measured again on 2026-12-23 (tool/calib/sizes.csv): STEP files no
+/// longer contain the redundant pcurves and are less than half as large. The time
+/// model is unchanged; only [verifyPerMB] was rescaled to the smaller files.
+///
 /// Model (seconds on the reference machine):
 ///   export  = base + exportPerFace · F_out  (+ mergePerTriangle · f if merging)
 ///             × sewingFactor in sewing mode
@@ -29,18 +33,18 @@ class Coefficients {
     this.exportPerFace = 0.33e-3,
     this.mergePerTriangle = 0.34e-3,
     this.sewingFactor = 1.25,
-    this.verifyPerMB = 0.18,
+    this.verifyPerMB = 0.43,
     this.simplifyPerTriangle = 6e-6,
-    this.headerBytes = 8000,
-    this.stepBytesPerFace = 2400,
-    this.igesBytesPerFace = 1870,
+    this.headerBytes = 3000,
+    this.stepBytesPerFace = 1010,
+    this.igesBytesPerFace = 1960,
     this.mergedFaceBytesFactor = 1.3,
-    this.sewingBytesFactor = 1.05,
+    this.sewingBytesFactor = 0.99,
     this.planarFaceBytesFactor = 0.6,
     this.simplifiedLo = 1.0,
     this.modelLo = 0.75,
     this.modelHi = 1.35,
-    this.sizeLo = 0.9,
+    this.sizeLo = 0.88,
     this.sizeHi = 1.1,
   });
 
@@ -56,24 +60,25 @@ class Coefficients {
   /// Sewing vs original export time; measured 1.0–1.7× (mean ≈ 1.25×).
   final double sewingFactor;
 
-  /// Read-back verification per MB of STEP output (≈ 0.17–0.2 s/MB measured).
+  /// Read-back verification per MB of STEP output: 0.17–0.2 s per old MB,
+  /// × 2400 / 1010 because the same faces now take fewer bytes.
   final double verifyPerMB;
   final double simplifyPerTriangle;
 
   /// Fixed STEP/IGES header and product structure.
   final double headerBytes;
 
-  /// One triangle face (STEP: 2210–2510 B, IGES: 1710–2030 B measured).
+  /// One triangle face (STEP: 910–1110 B, IGES: 1900–2030 B measured).
   final double stepBytesPerFace;
   final double igesBytesPerFace;
 
   /// A merged polygon face is larger than a triangle face (more edges):
-  /// UV-sphere quads measured 3020–3210 B in STEP ≈ 1.3 × 2400.
+  /// UV-sphere quads measured 1260–1340 B in STEP ≈ 1.3 × 1010.
   final double mergedFaceBytesFactor;
   final double sewingBytesFactor;
 
   /// When merging leaves very few faces (< 5 % of triangles: boxes, plates),
-  /// faces collapse to clean polygons: box → 6 faces measured ≈ 16 KB total.
+  /// faces collapse to clean polygons: box → 6 faces measured ≈ 7 KB total.
   final double planarFaceBytesFactor;
 
   /// Extra lower spread after simplification (1 = none). Simplified closed

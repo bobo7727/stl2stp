@@ -54,7 +54,7 @@ void main() {
     final state = await makeState(prefs: {'onboardingSeen': false});
     await tester.pumpWidget(Stl2StpApp(state: state));
     await tester.pumpAndSettle();
-    expect(find.text('把 STL 变成可编辑的 CAD 文件'), findsOneWidget);
+    expect(find.text('把 STL 转成 CAD 能打开的文件'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboardingNext')));
     await tester.pumpAndSettle();
     expect(find.text('三步完成'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.text('IGES').first);
     await tester.pumpAndSettle();
     expect(find.text('转换为 IGES'), findsOneWidget);
-    expect(find.textContaining('IGES 在 CAD 中打开是一组曲面'), findsOneWidget);
+    expect(find.textContaining('封闭的模型会写成实体'), findsOneWidget);
     await tester.tap(find.text('STEP').first);
     await tester.pumpAndSettle();
 
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('转换完成'), findsOneWidget);
     expect(find.text('bracket.step'), findsOneWidget);
-    expect(find.text('校验通过，文件可以正常打开'), findsOneWidget);
+    expect(find.text('校验通过，导出的文件可以重新读取'), findsOneWidget);
     expect(state.history, hasLength(1));
     expect(File(state.history.first.outputPath).existsSync(), isTrue);
     expect(state.history.first.settings.simplify, isTrue);
@@ -176,11 +176,11 @@ void main() {
       expect(find.text(s.t('help.$id.title')), findsOneWidget);
     }
     await tester.scrollUntilVisible(find.text(s.t('help.faq.q1')), 300);
-    expect(find.textContaining('IGES 本来就是曲面格式'), findsOneWidget); // FAQ 1 expanded: "imports as surfaces"
+    expect(find.textContaining('有些 CAD 软件会把 IGES 当曲面打开'), findsOneWidget); // FAQ 1 expanded: "imports as surfaces"
     state.language = 'en';
     await tester.pumpAndSettle();
     expect(find.text('Help'), findsWidgets);
-    expect(find.textContaining('IGES is a surface format'), findsOneWidget);
+    expect(find.textContaining('some CAD programs open IGES as surfaces'), findsOneWidget);
   });
 
   testWidgets('help opens at a topic from the preview "?" button; estimate shows a range', (tester) async {

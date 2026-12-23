@@ -23,6 +23,10 @@ abstract final class CoreStatus {
   /// holds the real count.
   static const errorFreeLimit = -100;
 
+  /// Dart-side only: the previous conversion's worker has not exited yet, so its
+  /// native memory may still be in use. The new conversion was not started.
+  static const errorBusy = -101;
+
   static bool isError(int s) => s < 0;
 }
 
@@ -252,6 +256,17 @@ class ConvertRequest {
   /// face count before building CAD. Null = no check.
   final int? memoryBudgetBytes;
 
+  ConvertRequest withMaxFaces(int? limit) => _with(outputPath, limit);
+  ConvertRequest withOutputPath(String path) => _with(path, maxFaces);
+
+  ConvertRequest _with(String outputPath, int? maxFaces) => ConvertRequest(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      settings: settings,
+      faces: faces,
+      maxFaces: maxFaces,
+      memoryBudgetBytes: memoryBudgetBytes);
+
   List<Stage> get stages => [
         Stage.read,
         if (settings.simplify) Stage.simplify,
@@ -290,6 +305,17 @@ class ConvertResult {
   final Stage? failedStage;
 
   bool get ok => !CoreStatus.isError(status);
+
+  ConvertResult withOutputPath(String path) => ConvertResult(
+      status: status,
+      outputPath: path,
+      message: message,
+      topology: topology,
+      verified: verified,
+      facesAfterSimplify: facesAfterSimplify,
+      warnings: warnings,
+      elapsed: elapsed,
+      failedStage: failedStage);
 }
 
 /// Progress report from an engine: current stage and overall 0..1 fraction.

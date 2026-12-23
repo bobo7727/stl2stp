@@ -8,7 +8,6 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/mesh_viewer.dart';
 import 'converting_screen.dart';
-import 'memory_dialog.dart';
 import 'paywall_screen.dart';
 import 'flow.dart';
 import 'help_screen.dart';
@@ -65,27 +64,24 @@ class _PreviewScreenState extends State<PreviewScreen> {
   void _syncMeta() => _s = _s.copyWith(
       author: _meta[0].text, organization: _meta[1].text, product: _meta[2].text, description: _meta[3].text);
 
+  bool _checking = false;
+
   Future<void> _convert() async {
+    if (_checking) return; // a second tap while the store is still answering
     _syncMeta();
-    // The paywall may hand back changed (free) settings; use them from here on.
-    final allowed = await ensureAllowed(context, info.faces, _s);
-    if (allowed == null || !mounted) return;
-    if (allowed != _s) _set(allowed);
-    final checked = await ensureMemory(context, info.faces, _s);
+    _checking = true;
+    final ConvertSettings? checked;
+    try {
+      // May hand back changed settings (reduced, or a free alternative).
+      checked = await ensureConvertible(context, info.faces, _s);
+    } finally {
+      _checking = false;
+    }
     if (checked == null || !mounted) return;
     final state = AppScope.read(context);
-    // Final check on exactly the settings that will be converted.
-    if (state.limitFor(info.faces, checked) != null) return;
     if (checked != _s) _set(checked);
     state.rememberSettings(_s);
-    final req = ConvertRequest(
-      inputPath: info.path,
-      outputPath: state.outputPathFor(info.path, _s.format),
-      settings: _s,
-      faces: info.faces,
-      maxFaces: state.isPro ? null : state.limits.maxTriangles,
-      memoryBudgetBytes: state.memoryBudgetBytes,
-    );
+    final req = state.requestFor(info, _s);
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => ConvertingScreen(request: req, model: widget.model)));
   }
@@ -139,29 +135,41 @@ class _PreviewScreenState extends State<PreviewScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [viewer, const SizedBox(height: 12), ...stats, ...options],
             ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(color: t.bg, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(
-                child: Text(
-                  s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
-                  key: const Key('estimateLine'),
-                  style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
+      // The colour goes under the home indicator too: list tiles paint on the
+      // page itself and would otherwise show below the button.
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(color: t.bg, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Wrap: with large text the note moves below instead of overflowing.
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      s.t('estimate.line', {'time': _time(s, est.seconds), 'size': formatBytesRange(est.bytes)}),
+                      key: const Key('estimateLine'),
+                      style: TextStyle(fontSize: 12, color: t.label2, fontFeatures: tabular),
+                    ),
+                    Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
+                  ],
                 ),
               ),
-              Text(s.t('estimate.note'), style: TextStyle(fontSize: 11, color: t.label3)),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('convertButton'),
+                onPressed: _convert,
+                icon: const Icon(Icons.bolt),
+                label: Text(s.t('convert.button', {'fmt': _s.format.label})),
+              ),
             ]),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              key: const Key('convertButton'),
-              onPressed: _convert,
-              icon: const Icon(Icons.bolt),
-              label: Text(s.t('convert.button', {'fmt': _s.format.label})),
-            ),
-          ]),
+          ),
         ),
       ),
     );
@@ -299,12 +307,22 @@ class _PreviewScreenState extends State<PreviewScreen> {
           const HelpButton(topic: 'presets'),
         ]),
       ),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (final (i, p) in Preset.values.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _presetCard(s, t, p, preset == p)),
-        ],
-      ]),
+      LayoutBuilder(builder: (context, box) {
+        // Three across only while a third of the width holds the names at a
+        // readable size; otherwise (large text, very narrow) one per row.
+        final stacked = box.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(15) > 18;
+        return Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+          children: [
+            for (final (i, p) in Preset.values.indexed) ...[
+              if (i > 0) const SizedBox(width: 8, height: 8),
+              if (stacked) _presetCard(s, t, p, preset == p) else Expanded(child: _presetCard(s, t, p, preset == p)),
+            ],
+          ],
+        );
+      }),
       const SizedBox(height: 12),
       Surface(
         padding: EdgeInsets.zero,
@@ -321,9 +339,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     duration: const Duration(milliseconds: 150),
                     child: Icon(Icons.chevron_right, color: t.label2)),
                 const SizedBox(width: 6),
-                Expanded(child: Text(s.t('advanced.title'), style: TextStyle(fontSize: 17, color: t.label))),
-                Text(preset == null ? s.t('preset.custom') : s.t('preset.${preset.name}'),
-                    style: TextStyle(fontSize: 15, color: t.label2)),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      _oneLine(s.t('advanced.title'), TextStyle(fontSize: 17, color: t.label)),
+                      _oneLine(preset == null ? s.t('preset.custom') : s.t('preset.${preset.name}'),
+                          TextStyle(fontSize: 15, color: t.label2)),
+                    ],
+                  ),
+                ),
               ]),
             ),
           ),
@@ -332,6 +359,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
       ),
     ];
   }
+
+  /// One line, scaled down if needed: a name never breaks inside a word.
+  Widget _oneLine(String text, TextStyle style) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(text, maxLines: 1, softWrap: false, style: style),
+      );
 
   Widget _presetCard(S s, Tokens t, Preset p, bool selected) {
     final icon = switch (p) {
@@ -351,20 +385,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
           onTap: () => _set(_s.withPreset(p)),
           child: Container(
             constraints: const BoxConstraints(minHeight: 104),
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: selected ? t.accent : t.separator, width: selected ? 2 : 0.5),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(icon, size: 18, color: selected ? t.accent : t.label2),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(s.t('preset.${p.name}'),
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? t.accent : t.label)),
-                ),
-              ]),
+              Icon(icon, size: 18, color: selected ? t.accent : t.label2),
+              const SizedBox(height: 4),
+              _oneLine(s.t('preset.${p.name}'),
+                  TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? t.accent : t.label)),
               const SizedBox(height: 4),
               Text(s.t('preset.${p.name}.desc'), style: TextStyle(fontSize: 12, color: t.label2)),
             ]),

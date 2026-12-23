@@ -10,8 +10,12 @@
 # Run on a Mac with Xcode, CMake, Ninja and Python 3: bash app/tool/ios/build_ios_core.sh
 # Env overrides: WORK (default ~/stl2stp-ios-deps), MIN_IOS (15.0), JOBS,
 #                SIM_ARCHS ("arm64;x86_64"; use "arm64" on Apple silicon only),
+#                SIM_ONLY=1 (simulator library only, no device build or xcframework),
+#                REUSE_OCCT=1 (keep a finished OCCT install in $WORK, e.g. a CI cache),
 #                OCCT_TGZ (path to V8.0.1.tar.gz if already downloaded).
-# NOTE: written on Windows/WSL without a Mac; not executed yet. See docs/mac-setup-guide.md.
+# To build with a modified OCCT, edit the source in $WORK/OCCT-8.0.1 (an existing
+# directory is used as it is) and run this script again, then build the app.
+# Codemagic runs this script for the iOS builds. See docs/mac-setup-guide.md.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -46,6 +50,10 @@ ios_common=(
 build_occt() { # name sysroot archs
   local name=$1 sysroot=$2 archs=$3
   local B="$WORK/build-occt-$name" P="$WORK/occt-$name"
+  if [ "${REUSE_OCCT:-0}" = 1 ] && [ "$(cat "$P/.complete" 2>/dev/null)" = "$OCCT_SHA256 $archs $MIN_IOS" ]; then
+    echo "Reusing the OCCT install in $P"
+    return
+  fi
   # Always reconfigure so changed architectures/deployment targets invalidate
   # the affected outputs. CMake/Ninja still reuse work for unchanged inputs.
   cmake "${ios_common[@]}" -S "$WORK/OCCT-8.0.1" -B "$B" \
@@ -61,6 +69,7 @@ build_occt() { # name sysroot archs
     -DUSE_FREEIMAGE=OFF -DUSE_RAPIDJSON=OFF -DUSE_DRACO=OFF -DUSE_TBB=OFF -DUSE_VTK=OFF
   cmake --build "$B" --parallel "$JOBS"
   cmake --install "$B"
+  printf '%s' "$OCCT_SHA256 $archs $MIN_IOS" >"$P/.complete"
 }
 
 build_core() { # name sysroot archs
@@ -100,16 +109,19 @@ build_core() { # name sysroot archs
   python3 "$APP/tool/ios/check_ios_binary.py" "$OUT/libStl2StpCore.a" "${check_archs[@]}"
 }
 
-build_occt iphoneos iphoneos arm64
+SIM_ONLY="${SIM_ONLY:-0}"
+[ "$SIM_ONLY" = 1 ] || build_occt iphoneos iphoneos arm64
 build_occt iphonesimulator iphonesimulator "$SIM_ARCHS"
-build_core iphoneos iphoneos arm64
+[ "$SIM_ONLY" = 1 ] || build_core iphoneos iphoneos arm64
 build_core iphonesimulator iphonesimulator "$SIM_ARCHS"
 
-rm -rf "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
-xcodebuild -create-xcframework \
-  -library "$APP/ios/Stl2StpCore/iphoneos/libStl2StpCore.a" -headers "$REPO/core/include" \
-  -library "$APP/ios/Stl2StpCore/iphonesimulator/libStl2StpCore.a" -headers "$REPO/core/include" \
-  -output "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+if [ "$SIM_ONLY" != 1 ]; then
+  rm -rf "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+  xcodebuild -create-xcframework \
+    -library "$APP/ios/Stl2StpCore/iphoneos/libStl2StpCore.a" -headers "$REPO/core/include" \
+    -library "$APP/ios/Stl2StpCore/iphonesimulator/libStl2StpCore.a" -headers "$REPO/core/include" \
+    -output "$APP/ios/Stl2StpCore/Stl2StpCore.xcframework"
+fi
 
 # Force the C API symbols into Runner (nothing in Swift references them; Dart
 # looks them up at runtime with DynamicLibrary.process()).

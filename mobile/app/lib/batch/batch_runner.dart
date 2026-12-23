@@ -17,10 +17,21 @@ class BatchInput {
   BatchInput withFaces(int? f) => BatchInput(path: path, name: name, size: size, faces: f);
 }
 
+const batchLimitFaces = 2000000;
+
+/// Why a readable file cannot be converted on this device (i18n key), or null.
+/// The setup page shows it before any paywall; the queue applies the same rule.
+String? batchSkipReason(int faces, ConvertSettings settings, MemoryGuard guard, int budgetBytes,
+    {int limitFaces = batchLimitFaces}) {
+  if (faces > limitFaces) return 'batch.skip.faces';
+  if (guard.check(faces, settings, budgetBytes).level == MemoryLevel.refuse) return 'batch.skip.memory';
+  return null;
+}
+
 enum BatchItemState { waiting, running, done, failed, skipped, notRun }
 
 /// Why the queue stopped before every file was handled.
-enum BatchStopReason { cancelled, memory, background, entitlement }
+enum BatchStopReason { cancelled, memory, background, entitlement, cleanup }
 
 /// Mutable per-file status. Every item ends in exactly one terminal state
 /// (done / failed / skipped / notRun); see [BatchRunner].
@@ -67,6 +78,7 @@ class BatchSummary {
 /// - Every item gets exactly one terminal state, so the summary total always
 ///   equals the number of selected files.
 class BatchRunner extends ChangeNotifier {
+  /// [convert] replaces the engine's own (the app keeps outputs and history in it).
   BatchRunner({
     required this.engine,
     required List<BatchInput> inputs,
@@ -77,19 +89,22 @@ class BatchRunner extends ChangeNotifier {
     required this.onFileDone,
     this.isAllowed,
     this.maxFacesNow,
-    this.limitFaces = 2000000,
-  }) : items = [for (final i in inputs) BatchItem(i)];
+    this.limitFaces = batchLimitFaces,
+    ConvertFunction? convert,
+  })  : _convert = convert ?? engine.convert,
+        items = [for (final i in inputs) BatchItem(i)];
 
   final ConversionEngine engine;
+  final ConvertFunction _convert;
   final List<BatchItem> items;
   final ConvertSettings settings;
   final MemoryGuard memoryGuard;
   final int budgetBytes;
 
-  /// Output path for a source file (must not collide with earlier outputs).
+  /// Expected output path for a source file (must not collide with earlier outputs).
   final String Function(String sourcePath, ExportFormat f) outputPathFor;
 
-  /// Called once for each successfully converted file (history, counters).
+  /// Called once for each successfully converted file (counters).
   final void Function(BatchItem item, ConvertResult result) onFileDone;
 
   /// False when Pro is no longer active. Null = always allowed.
@@ -188,13 +203,9 @@ class BatchRunner extends ChangeNotifier {
           _terminal(it, BatchItemState.failed);
           continue;
         }
-        if (faces > limitFaces) {
-          it.reasonKey = 'batch.skip.faces';
-          _terminal(it, BatchItemState.skipped);
-          continue;
-        }
-        if (memoryGuard.check(faces, settings, budgetBytes).level == MemoryLevel.refuse) {
-          it.reasonKey = 'batch.skip.memory';
+        final skip = batchSkipReason(faces, settings, memoryGuard, budgetBytes, limitFaces: limitFaces);
+        if (skip != null) {
+          it.reasonKey = skip;
           _terminal(it, BatchItemState.skipped);
           continue;
         }
@@ -238,7 +249,7 @@ class BatchRunner extends ChangeNotifier {
       token = _current = engine.newCancelToken();
       ConvertResult r;
       try {
-        r = await engine.convert(request, cancel: token, onProgress: (p) {
+        r = await _convert(request, cancel: token, onProgress: (p) {
           it.stage = p.stage;
           it.progress = p.overall;
           notifyListeners();
@@ -258,6 +269,11 @@ class BatchRunner extends ChangeNotifier {
       } else if (r.status == CoreStatus.errorCancelled) {
         // A cancelled file always ends the queue, even if the engine reported it unprompted.
         it.stopReason = _stopReason ??= BatchStopReason.cancelled;
+        _terminal(it, BatchItemState.notRun);
+      } else if (r.status == CoreStatus.errorBusy) {
+        // The previous file's memory was never released: this one was not
+        // started, and neither is any later one.
+        it.stopReason = _stopReason ??= BatchStopReason.cleanup;
         _terminal(it, BatchItemState.notRun);
       } else {
         it.status = r.status;

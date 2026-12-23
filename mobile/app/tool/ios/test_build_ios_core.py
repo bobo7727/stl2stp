@@ -118,6 +118,14 @@ class IosBuildScriptTest(unittest.TestCase):
             checks = [args for name, args in calls if name == 'xcrun']
             self.assertEqual([args[args.index('-arch') + 1] for args in checks],
                              ['arm64', 'arm64', 'arm64', 'arm64', 'x86_64'])
+            # SIM_ONLY builds the simulator library and nothing for devices.
+            log.write_text('')
+            run = subprocess.run(['bash', str(script)], env=dict(env, SIM_ONLY='1'), text=True, capture_output=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            sim_calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertFalse(any(name == 'xcodebuild' for name, _ in sim_calls))
+            sysroots = {arg for name, args in sim_calls if name == 'cmake' for arg in args if 'OSX_SYSROOT' in arg}
+            self.assertEqual(sysroots, {'-DCMAKE_OSX_SYSROOT=iphonesimulator'})
             # A missing export in just one slice must stop before packaging.
             log.write_text('')
             env['IOS_TEST_MISSING_ARCH'] = 'x86_64'

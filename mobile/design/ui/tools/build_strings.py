@@ -9,7 +9,7 @@ ROOT = os.path.dirname(HERE)
 S = [
 # key, zh, en
 ("app.name", "STL2STP", "STL2STP"),
-("app.tagline", "让网格模型重新可编辑", "Make mesh models editable again"),
+("app.tagline", "把 STL 网格转成 STEP / IGES", "Convert STL meshes to STEP or IGES"),
 ("common.cancel", "取消", "Cancel"),
 ("common.done", "完成", "Done"),
 ("common.ok", "好", "OK"),
@@ -23,18 +23,18 @@ S = [
 ("common.learn_more", "了解更多", "Learn More"),
 ("common.placeholder_tag", "占位", "Placeholder"),
 
-("onboarding.1.title", "把 STL 变成可编辑的 CAD 文件", "Turn STL into editable CAD files"),
-("onboarding.1.body", "导入 3D 打印常用的 STL 网格模型，一键转成 STEP 或 IGES，在 SolidWorks、FreeCAD 等软件里继续编辑。", "Import an STL mesh and convert it to STEP or IGES in one tap, then keep editing in SolidWorks, FreeCAD and more."),
+("onboarding.1.title", "把 STL 转成 CAD 能打开的文件", "Turn STL into files CAD can open"),
+("onboarding.1.body", "导入 3D 打印常用的 STL 网格模型，转成 STEP 或 IGES，在 SolidWorks、FreeCAD 等软件里打开。输出保留网格分面，不会重建原始设计历史或参数化特征。", "Import an STL mesh and convert it to STEP or IGES to open in SolidWorks, FreeCAD and more. The output follows the mesh facets. It does not reconstruct the original design history or parametric features."),
 ("onboarding.2.title", "三步完成", "Done in three steps"),
-("onboarding.2.step1", "导入 STL：从“文件”、微信或 QQ 打开", "Import: from Files, WeChat or QQ"),
+("onboarding.2.step1", "导入：点“导入 STL 文件”，从“文件”里选 STL", "Import: tap Import STL File and pick an STL from Files"),
 ("onboarding.2.step2", "预览并转换：默认设置就能用", "Preview & convert: defaults just work"),
 ("onboarding.2.step3", "分享或存储：发到电脑或存到“文件”", "Share or save: send to your computer or Files"),
-("onboarding.2.privacy", "所有文件都在手机本地处理，不会上传。", "Everything is processed on your device. Nothing is uploaded."),
+("onboarding.2.privacy", "在本机转换，不会自动上传你的模型。", "Conversion runs on your device. Your models are not uploaded automatically."),
 
 ("home.title", "STL2STP", "STL2STP"),
 ("home.import", "导入 STL 文件", "Import STL File"),
 ("home.import_hint", "支持 ASCII 和二进制 STL", "ASCII and binary STL supported"),
-("home.other_ways", "从微信 / QQ 导入？", "Importing from WeChat / QQ?"),
+("home.other_ways", "怎么导入 STL？", "How do I import an STL?"),
 ("home.drop_hint", "或把 STL 文件拖到这里", "or drop an STL file here"),
 ("home.recent", "最近转换", "Recent"),
 ("home.see_all", "全部", "See All"),
@@ -42,11 +42,11 @@ S = [
 ("home.empty.body", "转换过的文件会显示在这里，方便再次分享。", "Converted files appear here so you can share them again."),
 ("home.settings", "设置", "Settings"),
 
-("import.help.title", "从微信 / QQ 导入", "Import from WeChat / QQ"),
-("import.help.step1", "在聊天里点开 STL 文件", "Open the STL file in the chat"),
-("import.help.step2", "点右上角“…”，选择“用其他应用打开”", "Tap “…” at the top right, then “Open in Another App”"),
-("import.help.step3", "在列表中选择 STL2STP", "Choose STL2STP from the list"),
-("import.help.files", "也可以先存到“文件”，再点“导入 STL 文件”选择。", "Or save it to Files first, then tap “Import STL File”."),
+("import.help.title", "从“文件”导入", "Import from Files"),
+("import.help.step1", "先把 STL 存到“文件”App", "Save the STL to the Files app"),
+("import.help.step2", "回到这里，点“导入 STL 文件”", "Come back here and tap Import STL File"),
+("import.help.step3", "在“文件”里选中这个 STL", "Pick the STL in Files"),
+("import.help.files", "文件在微信或 QQ 里？在聊天中打开它，点右上角“…”，选“用其他应用打开”，再选“存储到‘文件’”，然后按上面的步骤导入。", "If the STL is in another app, such as Mail, use Share, then Save to Files."),
 ("import.loading", "正在读取模型…", "Reading model…"),
 
 ("preview.gesture_hint", "单指旋转 · 双指缩放 · 双击复位", "Drag to rotate · Pinch to zoom · Double-tap to reset"),
@@ -64,12 +64,12 @@ S = [
 ("export.format", "导出格式", "Export Format"),
 ("export.format.step", "STEP", "STEP"),
 ("export.format.iges", "IGES", "IGES"),
-("export.format.step.desc", "通用 CAD 格式，打开后是实体，推荐", "Universal CAD format; opens as a solid. Recommended"),
-("export.format.iges.desc", "较老的格式，打开后是一组曲面", "Older format; opens as a set of surfaces"),
+("export.format.step.desc", "通用 CAD 格式，封闭的模型打开后是实体，推荐", "Universal CAD format; closed models open as a solid. Recommended"),
+("export.format.iges.desc", "较老的格式，对方只认 IGES 时再用", "Older format; use it when the other side needs IGES"),
 
 ("preset.title", "转换方式", "Conversion"),
 ("preset.recommended", "推荐", "Recommended"),
-("preset.recommended.desc", "与电脑版一致，速度快", "Same as desktop, fast"),
+("preset.recommended.desc", "速度快，适合大多数零件", "Fast, fits most parts"),
 ("preset.smaller", "文件更小", "Smaller File"),
 ("preset.smaller.desc", "减面 50%，合并共面", "50% fewer faces, merge flat areas"),
 ("preset.strict", "更严格", "Stricter"),
@@ -82,7 +82,7 @@ S = [
 ("advanced.simplify.keep", "保留 {pct}%（约 {faces} 面）", "Keep {pct}% (about {faces} faces)"),
 ("advanced.mode", "转换模式", "Mode"),
 ("advanced.mode.original", "原版", "Original"),
-("advanced.mode.original.desc", "与电脑版相同的算法，速度快", "Same algorithm as the desktop version, fast"),
+("advanced.mode.original.desc", "按共享边直接拼接，速度快", "Joins faces along shared edges, fast"),
 ("advanced.mode.sewing", "缝合", "Sewing"),
 ("advanced.mode.sewing.desc", "把相邻面缝合成实体，更严谨，约慢一倍；模型含多个零件时推荐", "Sews faces into a solid; stricter, ~2× slower; recommended for multiple parts"),
 ("advanced.merge", "合并共面", "Merge Coplanar Faces"),
@@ -109,7 +109,7 @@ S = [
 ("warn.large.title", "模型较大", "Large model"),
 ("warn.large.body", "有 {faces} 个面，转成 STEP 预计约 {size}、需要{time}。建议先减少面数。", "{faces} faces. STEP output is estimated at {size} and {time}. Consider reducing faces first."),
 ("warn.large.action", "减到 50%", "Reduce to 50%"),
-("warn.iges.surfaces", "IGES 在 CAD 中打开是一组曲面，需要缝合后才是实体。需要实体请选 STEP。", "IGES opens as surfaces in CAD and must be sewn to become a solid. Choose STEP if you need a solid."),
+("warn.iges.surfaces", "封闭的模型会写成实体，不封闭的写成曲面。有些 CAD 软件打开 IGES 时仍只显示曲面，需要实体时建议选 STEP。", "Closed models are written as solids, open ones as surfaces. Some CAD programs still show IGES as surfaces only, so choose STEP if you need a solid."),
 
 ("convert.button", "转换为 {fmt}", "Convert to {fmt}"),
 ("converting.title", "正在转换", "Converting"),
@@ -131,15 +131,14 @@ S = [
 ("done.time", "用时", "Time"),
 ("done.solids", "实体", "Solids"),
 ("done.faces", "CAD 面", "CAD Faces"),
-("done.verify_ok", "校验通过，文件可以正常打开", "Verified: the file opens correctly"),
+("done.verify_ok", "校验通过，导出的文件可以重新读取", "Verified: the exported file was read back"),
 ("done.verify_off", "未校验", "Not verified"),
-("done.partial", "有 {n} 个三角形无法转换，已跳过", "{n} triangles could not be converted and were skipped"),
+("done.partial", "文件里有残缺或面积为零的三角形，已跳过", "Incomplete or zero-area triangles in the file were skipped"),
 ("done.target_not_reached", "无法再减少，已减到 {faces} 面", "Could not reduce further; reduced to {faces} faces"),
-("done.iges_surfaces", "IGES 打开后是曲面，需要在 CAD 中缝合成实体", "IGES opens as surfaces; sew them into a solid in your CAD app"),
 ("done.share", "分享…", "Share…"),
 ("done.save", "存到“文件”", "Save to Files"),
 ("done.another", "再转一个", "Convert Another"),
-("done.tip_pc", "发到电脑：用微信“文件传输助手”或隔空投送", "To your computer: use WeChat File Transfer or AirDrop"),
+("done.tip_pc", "发到电脑：Mac 可用隔空投送；也可以存到“文件”里的 iCloud 云盘", "To your computer: use AirDrop for a Mac, or save to iCloud Drive in Files"),
 
 ("history.title", "转换记录", "History"),
 ("history.empty", "还没有转换记录", "No conversions yet"),
@@ -154,7 +153,7 @@ S = [
 ("error.empty.title", "模型里没有可用的面", "No usable faces"),
 ("error.empty.body", "文件能打开，但里面没有可以转换的三角形。", "The file opened but contains no triangles that can be converted."),
 ("error.too_big.title", "模型太大", "Model too large"),
-("error.too_big.body", "这个模型有 {faces} 个面，超过了这台设备能处理的上限（约 {limit} 面）。请先减少面数，或用电脑版处理。", "This model has {faces} faces, above this device’s limit (about {limit}). Reduce faces first or use the desktop version."),
+("error.too_big.body", "这个模型有 {faces} 个面，超过了这台设备能处理的上限（约 {limit} 面）。请先减少面数。", "This model has {faces} faces, above this device’s limit (about {limit}). Reduce faces first."),
 ("error.too_big.action", "减少面数后再转换", "Reduce Faces and Convert"),
 ("error.memory.title", "内存不足", "Not enough memory"),
 ("error.memory.body", "转换时设备内存不够用了。可以减少面数，或关闭其他 App 后重试。", "The device ran out of memory. Reduce faces or close other apps and try again."),
@@ -190,19 +189,17 @@ S = [
 ("settings.about.version", "版本", "Version"),
 ("settings.about.licenses", "开源许可", "Open Source Licenses"),
 ("settings.about.privacy", "隐私", "Privacy"),
-("settings.about.privacy.value", "全部本机处理，不上传", "On-device only, nothing uploaded"),
+("settings.about.privacy.value", "在本机转换，不会自动上传", "Converted on this device, not uploaded automatically"),
 ("settings.about.feedback", "意见反馈", "Feedback"),
 ("settings.about.engine", "转换引擎：stl2stp-core，基于 Open CASCADE Technology", "Engine: stl2stp-core, built on Open CASCADE Technology"),
 ("settings.clear_history", "清空转换记录", "Clear Conversion History"),
 
 ("licenses.title", "开源许可", "Open Source Licenses"),
 ("licenses.occt.name", "Open CASCADE Technology (OCCT) 8.0.1", "Open CASCADE Technology (OCCT) 8.0.1"),
-("licenses.occt.license", "GNU LGPL 2.1，附 Open CASCADE 例外条款", "GNU LGPL 2.1 with Open CASCADE Exception"),
-("licenses.occt.notice", "本 App 使用了 Open CASCADE Technology 软件库（© Open CASCADE SAS），按 GNU 宽通用公共许可证 2.1 版发布。你可以从 https://dev.opencascade.org 获取 OCCT 源代码，许可证全文见下方。", "This app uses the Open CASCADE Technology library (© Open CASCADE SAS), distributed under the GNU Lesser General Public License v2.1. OCCT source code is available at https://dev.opencascade.org. Full license text below."),
-("licenses.occt.compliance_todo", "【待确认】iOS 静态链接 LGPL 库的合规方式（如提供目标文件以便重新链接）需在上架前确认，最终文本以法务意见为准。", "[TBD] How to comply with LGPL when statically linking on iOS (e.g. offering object files for relinking) must be confirmed before release; final text subject to legal review."),
-("licenses.core.name", "stl2stp-core", "stl2stp-core"),
-("licenses.core.license", "基于原 stl2stp 项目改写，许可证【待确认】", "Derived from the original stl2stp project; license [TBD]"),
-("licenses.others", "其他第三方库（视最终框架而定）【待补充】", "Other third-party libraries (depends on final framework) [TBD]"),
+("licenses.occt.license", "GNU LGPL 2.1，附 Open CASCADE 例外条款 1.0 版", "GNU LGPL 2.1 with the Open CASCADE exception, version 1.0"),
+("licenses.occt.notice", "本 App 使用了 Open CASCADE Technology 软件库（© Open CASCADE SAS）。该库按 GNU 宽通用公共许可证（LGPL）2.1 版发布，并附 Open CASCADE 例外条款。本 App 使用未经修改的 8.0.1 版源代码，静态链接。", "This app uses the Open CASCADE Technology library (© Open CASCADE SAS). The library is distributed under the GNU Lesser General Public License (LGPL) version 2.1 with the Open CASCADE exception. This app uses the unmodified 8.0.1 source, linked statically."),
+("licenses.core.name", "STL2STP 和 stl2stp-core", "STL2STP and stl2stp-core"),
+("licenses.core.license", "Apache License 2.0", "Apache License 2.0"),
 ("licenses.full_text", "查看许可证全文", "View Full License Text"),
 
 ("paywall.title", "解锁完整版", "Unlock Full Version"),
@@ -227,12 +224,17 @@ S = [
 ("a11y.progress", "转换进度 {pct}%", "Conversion progress {pct}%"),
 ]
 
+# Mock-ups of screens the app does not have (old paywall, share sheet). They go to
+# the design prototype only and never into the app's string tables.
+PROTOTYPE_ONLY = ("common.placeholder_tag", "settings.purchase.free", "licenses.full_text", "paywall.", "share.")
+
 def main():
     keys = [k for k,_,_ in S]
     assert len(keys) == len(set(keys)), "duplicate keys"
     zh = {k: z for k, z, _ in S}
     en = {k: e for k, _, e in S}
     for name, d in (("strings_zh.json", zh), ("strings_en.json", en)):
+        d = {k: v for k, v in d.items() if not k.startswith(PROTOTYPE_ONLY)}
         with open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="\n") as f:
             json.dump(d, f, ensure_ascii=False, indent=2); f.write("\n")
     with open(os.path.join(ROOT, "prototype", "strings.js"), "w", encoding="utf-8", newline="\n") as f:

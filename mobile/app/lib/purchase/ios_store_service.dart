@@ -10,9 +10,10 @@ import 'tip_service.dart';
 /// voluntary tip and the Pro non-consumable.
 ///
 /// Pro truth lives natively (`Transaction.currentEntitlements`). `store.proActive`
-/// is only a cache of the last native answer so a cold start does not flash the
-/// paywall before the first native recompute; the native answer then replaces
-/// it, true or false (a refund while the app was closed turns it off).
+/// is only a cache of the last native answer. It fills the screen until the first
+/// native recompute, which replaces it, true or false (a refund while the app was
+/// closed turns it off). Nothing is converted on the cache alone unless the store
+/// cannot answer ([confirmEntitlement]), so an offline Pro user is not locked out.
 class IosStoreService extends PurchaseService implements TipService {
   IosStoreService(this._prefs, {MethodChannel? method, EventChannel? events})
       : _method = method ?? const MethodChannel('stl2stp/store'),
@@ -27,14 +28,27 @@ class IosStoreService extends PurchaseService implements TipService {
   StreamSubscription<dynamic>? _sub;
   final _background = StreamController<TipOutcome>.broadcast();
   bool _started = false;
+
+  /// StoreKit has answered at least once since launch.
+  bool _confirmed = false;
+  Future<void>? _starting;
+
+  /// One wait for StoreKit has run out since launch: nobody waits again.
+  bool _waitedOut = false;
   Future<void> _mirror = Future.value();
+
+  /// Pro right now: the last native answer (the saved cache until the first one).
+  late bool _active = _prefs.getBool(_kPro) ?? false;
+
+  /// What is known to be on disk; null = the last write failed, so write again.
+  late bool? _saved = _prefs.getBool(_kPro);
   ProductInfo? _pro;
   bool _buying = false;
   TipLoad _load = TipLoad.idle;
   List<TipProduct> _products = const [];
 
   @override
-  bool get isPro => _prefs.getBool(_kPro) ?? false;
+  bool get isPro => _active;
   @override
   bool get available => _started;
   @override
@@ -52,6 +66,24 @@ class IosStoreService extends PurchaseService implements TipService {
 
   @override
   Future<void> init() async {
+    await _start();
+    notifyListeners();
+    await loadProducts();
+  }
+
+  /// StoreKit reads entitlements on the device, so an answer is normally immediate.
+  static const _startLimit = Duration(seconds: 5);
+
+  /// Restoring may ask for the Apple Account password.
+  static const _restoreLimit = Duration(seconds: 60);
+
+  /// Callers share one `start`, for a limited time: after that the next call
+  /// asks again. An answer that comes late is still applied.
+  Future<void> _start() => _starting ??= _callStart()
+      .timeout(_startLimit, onTimeout: () => _waitedOut = true)
+      .whenComplete(() => _starting = null);
+
+  Future<void> _callStart() async {
     _sub ??= _events.receiveBroadcastStream().listen(_onEvent, onError: (Object _) {});
     try {
       final snap = await _method.invokeMapMethod<String, Object?>('start');
@@ -60,8 +92,13 @@ class IosStoreService extends PurchaseService implements TipService {
     } catch (_) {
       // Store trouble must never block conversion.
     }
-    notifyListeners();
-    await loadProducts();
+  }
+
+  @override
+  Future<void> confirmEntitlement() async {
+    if (_confirmed) return;
+    final answer = _start();
+    if (!_waitedOut) await answer;
   }
 
   @override
@@ -123,15 +160,18 @@ class IosStoreService extends PurchaseService implements TipService {
 
   @override
   Future<PurchaseResult> buyPro() async {
-    if (!_started) await init();
+    if (_pro == null) await init();
     if (_pro == null) return const PurchaseResult(PurchaseOutcome.unavailable);
     if (_buying) return const PurchaseResult(PurchaseOutcome.busy);
     _buying = true;
     try {
       final r = await _method.invokeMapMethod<String, Object?>('buyPro');
+      // The reply carries the recomputed entitlement: the event may come later or never.
+      if (r?['pro'] is bool) _applyPro(r!);
       await _mirror;
       return switch (r?['outcome']) {
-        'success' => const PurchaseResult(PurchaseOutcome.success),
+        'success' when isPro => const PurchaseResult(PurchaseOutcome.success),
+        'success' || 'notActive' => const PurchaseResult(PurchaseOutcome.notActive),
         'cancelled' => const PurchaseResult(PurchaseOutcome.cancelled),
         'pending' => const PurchaseResult(PurchaseOutcome.pending),
         'unverified' => const PurchaseResult(PurchaseOutcome.unverified),
@@ -148,18 +188,24 @@ class IosStoreService extends PurchaseService implements TipService {
 
   /// Explicit restore: sync with the App Store, then Apple's entitlements decide.
   /// Success with no entitlement turns the cache off; a failed sync leaves it alone.
+  /// Always ends: does not depend on `start`, and an answer after the limit still counts.
   @override
-  Future<PurchaseResult> restore() async {
-    if (!_started) await init();
-    if (!_started) return const PurchaseResult(PurchaseOutcome.unavailable);
+  Future<PurchaseResult> restore() {
+    if (!_started) unawaited(_start()); // also listens for native events
+    return _callRestore()
+        .timeout(_restoreLimit, onTimeout: () => const PurchaseResult(PurchaseOutcome.unavailable));
+  }
+
+  Future<PurchaseResult> _callRestore() async {
     try {
       final r = await _method.invokeMapMethod<String, Object?>('restore');
       if (r?['outcome'] == 'failed') return PurchaseResult(PurchaseOutcome.failed, r?['message'] as String?);
       _applyPro({'pro': r?['pro'] == true});
       await _mirror;
-      return r?['outcome'] == 'restored'
-          ? const PurchaseResult(PurchaseOutcome.restored)
-          : const PurchaseResult(PurchaseOutcome.nothingToRestore);
+      if (r?['outcome'] != 'restored') return const PurchaseResult(PurchaseOutcome.nothingToRestore);
+      return PurchaseResult(isPro ? PurchaseOutcome.restored : PurchaseOutcome.notActive);
+    } on MissingPluginException {
+      return const PurchaseResult(PurchaseOutcome.unavailable);
     } catch (e) {
       return PurchaseResult(PurchaseOutcome.failed, '$e');
     }
@@ -169,7 +215,7 @@ class IosStoreService extends PurchaseService implements TipService {
   /// A failure leaves the cache untouched.
   @override
   Future<void> refresh() async {
-    if (!_started) return;
+    if (!_started) return _start();
     try {
       final snap = await _method.invokeMapMethod<String, Object?>('refresh');
       if (snap != null) _applyPro(snap);
@@ -185,14 +231,23 @@ class IosStoreService extends PurchaseService implements TipService {
     if (e['status'] == 'unverified') _background.add(TipOutcome.unverified);
   }
 
-  /// Native answers are written in arrival order through one chain, so a stale
-  /// `true` can never land after a newer `false`.
+  /// A native answer counts at once. It is then saved in arrival order through
+  /// one chain, so a stale `true` can never land after a newer `false`.
   void _applyPro(Map<String, Object?> snap) {
-    final pro = snap['pro'] == true;
-    _mirror = _mirror.then((_) async {
-      if (isPro != pro) await _prefs.setBool(_kPro, pro);
-      notifyListeners();
-    });
+    _confirmed = true;
+    final pro = _active = snap['pro'] == true;
+    _mirror = _mirror.then((_) => _save(pro));
+    notifyListeners();
+  }
+
+  /// Never throws: a failed write must not stop later answers from being saved.
+  Future<void> _save(bool pro) async {
+    if (_saved == pro) return;
+    try {
+      _saved = await _prefs.setBool(_kPro, pro) ? pro : null;
+    } catch (_) {
+      _saved = null;
+    }
   }
 
   @override
