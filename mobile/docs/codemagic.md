@@ -1,5 +1,7 @@
 # GitHub → Codemagic → TestFlight
 
+Codemagic 额度用完时改用 GitHub Actions，见 [github-release.md](github-release.md)。
+
 源码仓库：https://github.com/bobo7727/stl2stp 。仓库根的 codemagic.yaml 包含的工作流都需手动启动，项目工作目录固定为 mobile/app。
 
 | 工作流 | 用途 | Apple 发布凭据 |

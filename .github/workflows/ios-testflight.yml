@@ -1,0 +1,174 @@
+# Signed iOS build uploaded to TestFlight, the GitHub Actions replacement for
+# the ios-testflight workflow in codemagic.yaml. Upload only: nothing is
+# submitted for beta review or App Store review.
+#
+# This repository is public, so its logs and artifacts are too: no artifacts are
+# uploaded at all. Starts only from an ios-testflight/* tag (or by hand on such
+# a tag). The secrets live in the environment `appstore`, which must allow only
+# those tags. Setup and release steps: mobile/docs/github-release.md.
+name: iOS TestFlight
+
+on:
+  push:
+    tags: ["ios-testflight/*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so a piped command cannot hide a failure
+    working-directory: mobile/app
+
+jobs:
+  # No secrets here: this job runs Flutter and packages from the internet.
+  checks:
+    name: Analysis and tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Only from a release tag
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/ios-testflight/* ]] || {
+            echo "Run this on an ios-testflight/* tag, not on $GITHUB_REF" >&2
+            exit 1
+          }
+      - name: Script tests
+        run: |
+          python3 tool/ios/core_symbols.py
+          python3 tool/ios/test_core_symbols.py
+          python3 tool/ios/test_build_ios_core.py
+          python3 tool/ios/test_check_ios_binary.py
+          python3 tool/ios/test_store_screenshots.py
+          python3 tool/ios/test_app_icons.py
+          python3 tool/ios/test_release_signing.py
+          python3 ../tools/tests/test_occt_discovery.py
+      - name: Install Flutter 3.38.7
+        run: >-
+          tool/ios/install_flutter.sh stable/linux/flutter_linux_3.38.7-stable.tar.xz
+          2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93
+      - name: Analyze and test
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+
+  # Cheap, and before any macOS build. Runs only the checked out script.
+  preflight:
+    name: Secrets, certificate, profile and build number (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: appstore
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check signing inputs
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 tool/ios/release_signing.py preflight
+
+  # No caches: another workflow could have written them. Everything downloaded
+  # is checked against a pinned hash and fetched before the first secret is used.
+  testflight:
+    name: Signed build and upload (macOS)
+    needs: [checks, preflight]
+    runs-on: macos-26 # standard runner, free for a public repository
+    timeout-minutes: 150
+    environment: appstore
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record toolchain
+        run: |
+          git log -1 --format="Build commit: %H %s"
+          xcodebuild -version
+          cmake --version
+          ninja --version
+          pod --version
+      - name: Download Flutter, packages and OCCT source
+        run: |
+          tool/ios/install_flutter.sh stable/macos/flutter_macos_arm64_3.38.7-stable.zip \
+            3190888b429cac26ba19b0e1d27db9ba42fb12e7eb2ee3c40bd70d976020126f
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter --version
+          flutter precache --ios
+          flutter pub get --enforce-lockfile
+          # build_ios_core.sh checks the SHA-256 of this archive.
+          mkdir -p "$HOME/stl2stp-ios-deps"
+          curl -fsSL --retry 3 -o "$HOME/stl2stp-ios-deps/V8.0.1.tar.gz" \
+            https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8.0.1.tar.gz
+      # "Re-run failed jobs" keeps the earlier preflight result, and the number
+      # may have been taken since.
+      - name: Check the build number again
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 tool/ios/release_signing.py check-build-number
+      - name: Build OCCT and the real iOS core
+        run: SIM_ARCHS=arm64 bash tool/ios/build_ios_core.sh
+      - name: Install pods
+        run: cd ios && pod install
+      - name: Set up the temporary keychain and profile
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: tool/ios/ios_signing.sh setup
+      - name: Build the signed IPA
+        run: |
+          python3 tool/ios/release_signing.py configure-signing \
+            --profile "$(cat "$RUNNER_TEMP/signing/profile-path")" \
+            --export-options "$RUNNER_TEMP/export_options.plist"
+          # The build number comes from pubspec.yaml, which preflight checked.
+          flutter build ipa --release --no-pub --export-options-plist="$RUNNER_TEMP/export_options.plist"
+      - name: Check the archived app and its signature
+        run: |
+          APP=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          # flutter build ipa can exit 0 when only the export step failed.
+          ls -l build/ios/ipa/*.ipa
+          codesign --verify --strict "$APP"
+          python3 tool/ios/release_signing.py verify-app "$APP"
+          python3 tool/ios/check_ios_binary.py "$APP/Runner"
+      - name: Upload to TestFlight
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          export API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/private_keys"
+          python3 tool/ios/release_signing.py decode ASC_API_KEY_P8_BASE64 \
+            "$API_PRIVATE_KEYS_DIR/AuthKey_$ASC_API_KEY_ID.p8"
+          status=0
+          out=$(xcrun altool --upload-app -f build/ios/ipa/*.ipa -t ios \
+            --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID" 2>&1) || status=$?
+          printf '%s\n' "$out"
+          # altool has reported failures with exit status 0.
+          if [ "$status" != 0 ] || grep -qE 'UPLOAD FAILED|ERROR ITMS|Failed to upload' <<<"$out"; then
+            echo "FAIL upload (altool exit $status)" >&2
+            exit 1
+          fi
+          grep -qE 'UPLOAD SUCCEEDED|No errors uploading' <<<"$out" || {
+            echo "FAIL altool did not report success" >&2
+            exit 1
+          }
+      - name: Remove keychain, certificate, profile and API key
+        if: always()
+        run: tool/ios/ios_signing.sh cleanup

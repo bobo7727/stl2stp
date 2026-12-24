@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<clipPath id="left"><rect x="0" y="0" width="512" height="1024"/></clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12264D"/><stop offset="1" stop-color="#050B1A"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#007AFF" stop-opacity=".55"/><stop offset="1" stop-color="#007AFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1E86FF"/><stop offset=".45" stop-color="#5DB0FF"/><stop offset="1" stop-color="#0A4DB5"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4DFFF"/></linearGradient>
+<linearGradient id="bore" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#06142E"/><stop offset="1" stop-color="#1457B0"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<ellipse cx="512" cy="700" rx="430" ry="190" fill="url(#glow)"/>
+<polygon points="512.0,451.0 386.1,424.9 334.0,362.0 386.1,299.1 512.0,273.0" fill="#06142E" />
+<polygon points="512.0,554.0 240.5,497.8 512.0,451.0" fill="#7DB8FF" />
+<polygon points="240.5,497.8 386.1,424.9 512.0,451.0" fill="#A9D0FF" />
+<polygon points="512.0,554.0 240.5,497.8 512.0,854.0" fill="#2F86F5" />
+<polygon points="240.5,497.8 240.5,797.8 512.0,854.0" fill="#1467DB" />
+<polygon points="240.5,497.8 128.0,362.0 386.1,424.9" fill="#5CA5FF" />
+<polygon points="128.0,362.0 334.0,362.0 386.1,424.9" fill="#8FC2FF" />
+<polygon points="240.5,497.8 128.0,362.0 240.5,797.8" fill="#0F55BE" />
+<polygon points="128.0,362.0 128.0,662.0 240.5,797.8" fill="#0A3F94" />
+<polygon points="128.0,362.0 240.5,226.2 334.0,362.0" fill="#4A98FA" />
+<polygon points="240.5,226.2 386.1,299.1 334.0,362.0" fill="#7DB8FF" />
+<polygon points="240.5,226.2 512.0,170.0 386.1,299.1" fill="#6BAEFF" />
+<polygon points="512.0,170.0 512.0,273.0 386.1,299.1" fill="#9CCAFF" />
+<g clip-path="url(#left)">
+<line x1="512.0" y1="554.0" x2="240.5" y2="497.8" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="451.0" x2="386.1" y2="424.9" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="512.0" y2="451.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="554.0" x2="512.0" y2="451.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="386.1" y2="424.9" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="854.0" x2="240.5" y2="797.8" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="554.0" x2="512.0" y2="854.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="240.5" y2="797.8" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="512.0" y2="854.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="128.0" y2="362.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="386.1" y1="424.9" x2="334.0" y2="362.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="386.1" y2="424.9" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="386.1" y2="424.9" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="334.0" y2="362.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="797.8" x2="128.0" y2="662.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="497.8" x2="240.5" y2="797.8" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="128.0" y2="662.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="240.5" y2="797.8" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="240.5" y2="226.2" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="334.0" y1="362.0" x2="386.1" y2="299.1" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="226.2" x2="334.0" y2="362.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="128.0" y1="362.0" x2="334.0" y2="362.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="226.2" x2="386.1" y2="299.1" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="226.2" x2="512.0" y2="170.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="386.1" y1="299.1" x2="512.0" y2="273.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="170.0" x2="386.1" y2="299.1" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="240.5" y1="226.2" x2="386.1" y2="299.1" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+<line x1="512.0" y1="170.0" x2="512.0" y2="273.0" stroke="#EAF4FF" stroke-width="10" stroke-linecap="round"/>
+</g>
+<path d="M512,554.0 A384,192.0 0 0 0 896,362 V662 A384,192.0 0 0 1 512,854.0 Z" fill="url(#side)"/>
+<path d="M512,170.0 A384,192.0 0 0 1 512,554.0 V451.0 A178,89.0 0 0 0 512,273.0 Z" fill="url(#cap)"/>
+<path d="M512,273.0 A178,89.0 0 0 1 512,451.0 Z" fill="url(#bore)"/>
+</svg>
