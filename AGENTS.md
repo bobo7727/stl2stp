@@ -90,7 +90,7 @@ Commands for this repo (stl2stp). Paths are relative to the repo root. The Windo
 
 - Build (core, needs cmake, ninja, g++ with C++17, python3, curl): `cd mobile && bash tools/bootstrap-occt.sh --jobs 4 && bash tools/verify.sh --jobs 4 --cad` (CI equivalent: cmake -S core -B build/core-linux -G Ninja -DSTL2STP_WITH_OCCT=ON -DOCCT_ROOT=... then cmake --build). Mesh-only, no OCCT, no STEP/IGES, not a full verification: `cd mobile && bash tools/verify.sh --mesh-only --jobs 4`.
 - Test (core): `cd mobile && ctest --test-dir build/core-linux --output-on-failure` (verify.sh runs ctest itself).
-- Test (Python tool checks, runnable without cmake/OCCT): from `mobile/app`, run `python3 tool/ios/core_symbols.py`, `python3 tool/ios/test_core_symbols.py`, `python3 tool/ios/test_build_ios_core.py`, `python3 tool/ios/test_check_ios_binary.py`, `python3 ../tools/tests/test_occt_discovery.py`, `python3 ../tools/tests/test_repro_tools.py`.
+- Test (Python tool checks, runnable without cmake/OCCT): from `mobile/app`, run `python3 tool/ios/core_symbols.py`, `python3 tool/ios/test_core_symbols.py`, `python3 tool/ios/test_build_ios_core.py`, `python3 tool/ios/test_check_ios_binary.py`, `python3 tool/ios/test_app_icons.py`, `python3 tool/ios/test_release_signing.py`, `python3 ../tools/tests/test_occt_discovery.py`, `python3 ../tools/tests/test_repro_tools.py`.
 - Test + Lint (Flutter, needs Flutter 3.38.7): `cd mobile/app && flutter pub get && flutter analyze && flutter test`. Lint is `flutter analyze`.
 - Not for Codex or Linux: iOS builds (`build_ios_core.sh`, `pod install`, `flutter build ios/ipa`, `xcodebuild`) and the Codemagic workflows need macOS + Xcode. Windows MFC build needs VS2019.
 

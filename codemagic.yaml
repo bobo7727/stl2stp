@@ -124,7 +124,9 @@ workflows:
         # App Store Connect already has 1.0.0 (17), and a build number must be higher
         # than every uploaded one. PROJECT_BUILD_NUMBER starts again at 1 in a new
         # Codemagic account, so the IPA gets PROJECT_BUILD_NUMBER + this offset.
-        # Never lower it; raise it when the project moves to another account again.
+        # GitHub Actions (ios-testflight.yml) uploads too, so the first step also
+        # takes a number above App Store Connect's highest and pubspec's +N.
+        # Never lower the offset; raise it when the project moves to another account.
         BUILD_NUMBER_OFFSET: "100"
       ios_signing:
         distribution_type: app_store
@@ -140,7 +142,14 @@ workflows:
           set -euo pipefail
           : "${PROJECT_BUILD_NUMBER:?Codemagic must provide PROJECT_BUILD_NUMBER}"
           [[ "$PROJECT_BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo 'PROJECT_BUILD_NUMBER must be a positive integer' >&2; exit 1; }
-          echo "IPA build number: $((PROJECT_BUILD_NUMBER + BUILD_NUMBER_OFFSET)) (PROJECT_BUILD_NUMBER $PROJECT_BUILD_NUMBER + $BUILD_NUMBER_OFFSET)"
+          # Fails here, before the long build, if App Store Connect cannot be asked.
+          APP_ID=$(app-store-connect apps list --bundle-id-identifier com.stl2stp.stl2stpApp --strict-match-identifier --json |
+            python3 -c 'import json, sys; apps = json.load(sys.stdin); assert len(apps) == 1, apps; print(apps[0]["id"])')
+          LATEST=$(app-store-connect get-latest-build-number "$APP_ID" --all-versions)
+          BUILD_NUMBER=$(python3 tool/ios/release_signing.py codemagic-build-number \
+            "$((PROJECT_BUILD_NUMBER + BUILD_NUMBER_OFFSET))" "$LATEST")
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$CM_ENV"
+          echo "IPA build number: $BUILD_NUMBER (counter $PROJECT_BUILD_NUMBER + $BUILD_NUMBER_OFFSET, App Store Connect has $LATEST)"
           for tool in cmake ninja; do command -v "$tool" >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"; done
           git log -1 --format="Build commit: %H %s"
           flutter --version
@@ -149,6 +158,7 @@ workflows:
           python3 tool/ios/test_core_symbols.py
           python3 tool/ios/test_build_ios_core.py
           python3 tool/ios/test_check_ios_binary.py
+          python3 tool/ios/test_app_icons.py
           python3 ../tools/tests/test_occt_discovery.py
       - name: Flutter packages, analysis and tests
         script: |
@@ -172,8 +182,7 @@ workflows:
         script: |
           #!/usr/bin/env bash
           set -euo pipefail
-          # This counter also exists before the first App Store Connect upload.
-          BUILD_NUMBER=$((PROJECT_BUILD_NUMBER + BUILD_NUMBER_OFFSET))
+          : "${BUILD_NUMBER:?set by the first step}"
           echo "Building IPA with build number: $BUILD_NUMBER"
           flutter build ipa --release --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
