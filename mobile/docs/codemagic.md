@@ -14,7 +14,7 @@ Codemagic 额度用完时改用 GitHub Actions，见 [github-release.md](github-
 
 `ios-simulator` 和 `ios-store-screenshots` 的模拟器固定为 iOS 26.2（`SIM_IOS`），因为 StoreKit 测试在 26.5 模拟器上无法运行。Xcode 26.6 镜像只预装 26.5，所以第一步会先下载 26.2；下载不到就在编译 OCCT 之前停止。这一步还没有在 Codemagic 上跑过。
 
-`Runner/Info.plist` 设置 `ITSAppUsesNonExemptEncryption` 为 false，声明不使用非豁免加密。`Runner/PrivacyInfo.xcprivacy` 声明不追踪、不收集数据，并声明 UserDefaults（CA92.1）以及沙盒内文件大小/是否存在所使用的文件时间戳 API（C617.1）。营销版本保持 1.0.0；build number 是 Codemagic 的 `PROJECT_BUILD_NUMBER` 加 100（见第 4 节）。
+`Runner/Info.plist` 设置 `ITSAppUsesNonExemptEncryption` 为 false，声明不使用非豁免加密。`Runner/PrivacyInfo.xcprivacy` 声明不追踪、不收集数据，并声明 UserDefaults（CA92.1）以及沙盒内文件大小/是否存在所使用的文件时间戳 API（C617.1）。营销版本保持 1.0.0；build number 的取法见第 4 节。
 
 ## 1. 连接 GitHub 仓库
 
@@ -44,7 +44,7 @@ ios-testflight 不需要额外的变量组。不要将 Apple API 私钥明文放
 
 选择 master 的最新提交，手动启动 ios-testflight。它会先运行符号回归与 Flutter 测试，然后构建真实核心、安装 Pods、应用签名配置，最后生成 IPA。
 
-build number = Codemagic 跨工作流递增的 `PROJECT_BUILD_NUMBER` + 100（`BUILD_NUMBER_OFFSET`），第一步和打包步骤的日志都会打印最终的号。原因：App Store Connect 里已有 1.0.0 (17)，新的号必须更大，而换 Codemagic 账号后 `PROJECT_BUILD_NUMBER` 会从头计数。这个偏移量不要调低；再换账号时要调高，保证超过已上传的最大号。
+build number 取以下三者的最大值：Codemagic 的 `PROJECT_BUILD_NUMBER` + 100（`BUILD_NUMBER_OFFSET`）、App Store Connect 已有的最高构建号 + 1、`pubspec.yaml` 的 `+N` + 1。GitHub Actions 也会上传（见 [github-release.md](github-release.md)），这样切回 Codemagic 时不会重用它的号；第一步在长时间编译前查 ASC，查不到就停止，最终的号打印在日志里。偏移量不要调低；换账号时要调高。Codemagic 用过号之后，下次走 GitHub 要先把 `+N` 提到它之上（GitHub 预检会拦）。
 
 发布前会对归档中的 Runner 执行实际符号检查，确认包含全部 C API（包括 stl2stp_weld_vertices），避免 App 因缺少真实核心符号而退回演示模式。测试失败、依赖构建失败或符号缺失都会停止工作流。
 

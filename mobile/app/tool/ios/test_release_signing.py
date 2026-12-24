@@ -158,6 +158,15 @@ class PreflightTest(Fixtures):
     def test_this_checkout_has_a_new_build_number(self):
         self.assertGreater(release.pubspec_build_number(), release.UPLOADED_BUILD)
 
+    def test_codemagic_number_is_above_github_and_app_store_connect(self):
+        root = self.project(build=110)
+        self.assertEqual(release.codemagic_build_number(105, "102", root), 111)  # GitHub's 110 not listed yet
+        self.assertEqual(release.codemagic_build_number(105, "200", root), 201)
+        self.assertEqual(release.codemagic_build_number(300, "200", root), 300)
+        for latest in ("", "None", "0"):
+            with self.assertRaisesRegex(release.CheckError, "no latest build number"):
+                release.codemagic_build_number(105, latest, root)
+
     def test_latest_build_reads_every_page(self):
         pages = {
             "apps": {"data": [{"id": "1", "attributes": {"bundleId": release.BUNDLE_ID}}]},

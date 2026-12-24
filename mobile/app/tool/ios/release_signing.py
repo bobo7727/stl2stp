@@ -13,6 +13,9 @@
   configure-signing   Switch Runner's Release configuration of this checkout to
                       manual signing and write the export options.
   verify-app APP      The archived app carries the expected identity.
+  codemagic-build-number COUNTER LATEST
+                      For codemagic.yaml: the number to build, above both App
+                      Store Connect's LATEST and every number GitHub has used.
 
 Standard library plus the openssl command. Secrets come from the environment;
 they are never printed, and the logs of this public repository must not carry
@@ -222,6 +225,15 @@ def latest_build_number(token, fetch=fetch_json):
     return max(numbers)
 
 
+def codemagic_build_number(counter, latest, root=ROOT):
+    """GitHub uploads exactly pubspec's +N, so staying above it also covers an
+    upload that App Store Connect does not list yet."""
+    if not re.fullmatch(r"[1-9][0-9]*", latest):
+        # The app has builds, so an empty or odd answer is a failed lookup.
+        raise CheckError("no latest build number from App Store Connect: %r" % latest)
+    return max(counter, int(latest) + 1, pubspec_build_number(root) + 1)
+
+
 def check_asc_ids():
     """altool gets these exactly as stored, so a stray newline or space must
     fail here rather than be trimmed for the check only."""
@@ -340,6 +352,9 @@ def main(argv=None):
     c.add_argument("--export-options", type=Path, required=True)
     v = sub.add_parser("verify-app")
     v.add_argument("app", type=Path)
+    m = sub.add_parser("codemagic-build-number")
+    m.add_argument("counter", type=int)
+    m.add_argument("latest")
     args = parser.parse_args(argv)
 
     try:
@@ -351,6 +366,8 @@ def main(argv=None):
             write_private(args.path, decode_secret(args.env))
         elif args.command == "install-profile":
             print(install_profile()[0])
+        elif args.command == "codemagic-build-number":
+            print(codemagic_build_number(args.counter, args.latest))
         elif args.command == "verify-app":
             verify_app(args.app)
         else:

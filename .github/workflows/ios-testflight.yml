@@ -61,9 +61,12 @@ jobs:
           flutter analyze
           flutter test
 
-  # Cheap, and before any macOS build. Runs only the checked out script.
+  # Cheap, and before any macOS build. Runs only the checked out script. Waits for
+  # the tag check in `checks`, and has its own, before it may see a secret.
   preflight:
     name: Secrets, certificate, profile and build number (Linux)
+    needs: checks
+    if: startsWith(github.ref, 'refs/tags/ios-testflight/')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: appstore
