@@ -122,7 +122,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
   Widget _igesCard(AppState st) {
     final max = st.limits.maxTriangles;
     final hit = st.limitFor(info.faces, _s);
-    if (hit?.kind != LimitKind.iges || (max != null && info.faces >= max * _nearLimit)) return const SizedBox.shrink();
+    if (hit?.kind != LimitKind.iges ||
+        (max != null && info.faces >= max * _nearLimit) ||
+        !st.fitsDevice(info.faces)) {
+      return const SizedBox.shrink();
+    }
     return ProCard(
       titleKey: 'pro.card.iges.title',
       bodyKey: 'pro.card.iges.body',

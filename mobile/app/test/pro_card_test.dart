@@ -22,6 +22,7 @@ import 'package:stl2stp_app/screens/home_screen.dart';
 import 'package:stl2stp_app/screens/preview_screen.dart';
 import 'package:stl2stp_app/screens/settings_screen.dart';
 import 'package:stl2stp_app/state/app_state.dart';
+import 'package:stl2stp_app/state/history.dart';
 import 'package:stl2stp_app/widgets/pro_card.dart';
 
 import 'tip_test.dart' show FakeNative;
@@ -384,6 +385,14 @@ void main() {
       await show(tester, await makeState(tester, budget: 1500 * 1000 * 1000), PreviewScreen(model: _model(1500000)));
       expect(anyCard, findsNothing);
     });
+
+    testWidgets('nor is IGES for a small file, when memory is short', (tester) async {
+      for (final (mb, shown) in [(500, findsNothing), (800, findsNothing), (1000, findsOneWidget)]) {
+        await show(tester, await makeState(tester, budget: mb * 1000 * 1000),
+            PreviewScreen(model: _model(39000), initialSettings: _iges));
+        expect(anyCard, shown, reason: '$mb MB');
+      }
+    });
   });
 
   group('batch', () {
@@ -636,6 +645,32 @@ void main() {
       expect(settled, isTrue);
       s.dispose();
     });
+  });
+
+  testWidgets('iPad: VoiceOver reaches the home column and the page beside it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final st = await makeState(tester, size: const Size(1180, 900));
+    final file = File('${st.outputDir.path}/part.step')..writeAsStringSync('x');
+    st.addHistory(HistoryEntry(
+        outputPath: file.path, format: ExportFormat.step, bytes: 1, time: DateTime.now(),
+        sourceName: 'part.stl', settings: const ConvertSettings()));
+    await show(tester, st);
+    for (final text in [
+      'Import STL File',
+      'Select multiple files',
+      'History',
+      'part.step',
+      'Settings',
+      'Help',
+      'Convert up to 50 files at once',
+      'See what’s included',
+      'Close and don’t show again',
+      'Import an STL on the left', // the right pane
+    ]) {
+      expect(find.semantics.byPredicate((n) => n.label.contains(text) || n.tooltip.contains(text)), findsAtLeast(1),
+          reason: text);
+    }
+    semantics.dispose();
   });
 
   testWidgets('nothing on any visible page while a conversion runs (iPad: home stays beside it)', (tester) async {

@@ -345,16 +345,22 @@ class _SplitHome extends StatelessWidget {
         SizedBox(width: splitLeftWidth, child: left),
         VerticalDivider(width: 1, thickness: 1, color: t.separator),
         Expanded(
-          // Screens in the right pane lay out for the pane's width, not the window's.
-          child: MediaQuery(
-            data: mq.copyWith(size: Size(rightWidth, size.height)),
-            // Own messenger: snack bars raised in the right pane show only there,
-            // and the left column's do not appear twice.
-            child: ScaffoldMessenger(
-              child: HeroControllerScope.none(
-                child: Navigator(
-                  key: detailNavigatorKey,
-                  onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => const _DetailPlaceholder())],
+          // Own semantics node: the pane's routes hide what is painted before them
+          // from VoiceOver, which would be the whole left column.
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            // Screens in the right pane lay out for the pane's width, not the window's.
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(rightWidth, size.height)),
+              // Own messenger: snack bars raised in the right pane show only there,
+              // and the left column's do not appear twice.
+              child: ScaffoldMessenger(
+                child: HeroControllerScope.none(
+                  child: Navigator(
+                    key: detailNavigatorKey,
+                    onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => const _DetailPlaceholder())],
+                  ),
                 ),
               ),
             ),
