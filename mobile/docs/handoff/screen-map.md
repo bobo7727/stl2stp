@@ -44,7 +44,7 @@
 
 ## `app/lib/screens/home_screen.dart`
 
-- 文案键（24）：`$i`、`app.tagline`、`batch.entry`、`batch.entry.pro`、`common.done`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
+- 文案键（23）：`$i`、`app.tagline`、`batch.entry`、`common.done`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
 - widget Key（7）：`batchButton`、`detailPlaceholder`、`helpButton`、`importCard`、`sampleButton`、`settingsButton`、`splitLeft`
 
 ## `app/lib/screens/licenses_screen.dart`
@@ -96,6 +96,11 @@
 
 - 文案键（0）：无
 - widget Key（0）：无
+
+## `app/lib/widgets/pro_card.dart`
+
+- 文案键（6）：`batch.entry.pro`、`pro.card.action`、`pro.card.close`、`pro.card.no_price`、`pro.card.price`、`x.pro_name`
+- widget Key（3）：`proCard.${id ?? titleKey}`、`proCardClose.$id`、`proCardOpen.${id ?? titleKey}`
 
 ## `app/lib/widgets/stl_drop.dart`
 

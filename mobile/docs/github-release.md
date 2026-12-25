@@ -25,8 +25,8 @@
 
 ## 发版
 
-1. `mobile/app/pubspec.yaml` 的 `version: 1.0.0+N`：N 就是构建号，必须大于 App Store Connect 里已有的最大值（已上传 102）。
-2. 提交合入后打 tag 并推送：`git tag ios-testflight/1.0.0-N <提交> && git push origin ios-testflight/1.0.0-N`。
+1. `mobile/app/pubspec.yaml` 的 `version: 1.0.1+N`：N 就是构建号，必须大于 App Store Connect 里已有的最大值（已上传 103）。
+2. 提交合入后打 tag 并推送：`git tag ios-testflight/1.0.1-N <提交> && git push origin ios-testflight/1.0.1-N`。
 3. 文件进入默认分支后，也可以在 Actions 页 Run workflow，但 **Use workflow from 必须选这类 tag**。
 
 两个 Linux job 依次跑：先 Dart 分析和测试（无密钥），通过后才做密钥、证书、描述文件、构建号预检；都通过才开 macOS job。macOS job 每次从源码编译 OCCT，不用缓存。上传成功后仍要等 Apple 处理。

@@ -65,6 +65,10 @@ abstract class PurchaseService extends ChangeNotifier {
   /// True for the development mock (shows a "no charge" note).
   bool get isMock => false;
 
+  /// False while it is still being found out whether the user owns Pro. Only
+  /// for display: nothing is offered for sale until then. Default: always known.
+  bool get entitlementSettled => true;
+
   /// Connects to the store and loads [product]. Safe to call more than once.
   Future<void> init();
 

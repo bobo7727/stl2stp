@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../core/estimate.dart';
 import '../core/models.dart';
 import '../l10n/strings.dart';
+import '../purchase/free_tier.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/mesh_viewer.dart';
+import '../widgets/pro_card.dart';
 import 'converting_screen.dart';
 import 'paywall_screen.dart';
 import 'flow.dart';
@@ -86,6 +88,53 @@ class _PreviewScreenState extends State<PreviewScreen> {
         context, MaterialPageRoute(builder: (_) => ConvertingScreen(request: req, model: widget.model)));
   }
 
+  /// The purchase page for [hit]; its free alternative converts, as it says.
+  Future<void> _openPro(LimitHit hit) async {
+    final r = await Navigator.push<PaywallResult>(
+        context, MaterialPageRoute(builder: (_) => PaywallScreen(reason: hit, faces: info.faces, settings: _s)));
+    if (r is! PaywallUseFree || !mounted) return;
+    _set(r.settings);
+    await _convert();
+  }
+
+  /// Faces from which the card above the numbers explains the free limit.
+  static const _nearLimit = 0.8;
+
+  /// Over the free face limit, or close to it. This and [_igesCard] depend on
+  /// the file only, never on the reduce settings: a card that came or went with
+  /// them would move the slider away from the finger.
+  Widget _facesCard(AppState st) {
+    final max = st.limits.maxTriangles;
+    if (max == null || info.faces < max * _nearLimit || !st.fitsDevice(info.faces)) return const SizedBox.shrink();
+    final over = info.faces > max;
+    final hit = st.limitFor(info.faces, _s);
+    return ProCard(
+      id: over ? null : 'near',
+      titleKey: over ? 'pro.card.large.title' : 'pro.card.near.title',
+      bodyKey: over ? 'pro.reason.triangles' : 'pro.card.near.body',
+      params: {'faces': formatCount(info.faces)},
+      margin: const EdgeInsets.only(bottom: 12),
+      onOpen: hit == null ? null : () => _openPro(hit),
+    );
+  }
+
+  /// Under the format, for files too small for [_facesCard]: never two cards.
+  Widget _igesCard(AppState st) {
+    final max = st.limits.maxTriangles;
+    final hit = st.limitFor(info.faces, _s);
+    if (hit?.kind != LimitKind.iges ||
+        (max != null && info.faces >= max * _nearLimit) ||
+        !st.fitsDevice(info.faces)) {
+      return const SizedBox.shrink();
+    }
+    return ProCard(
+      titleKey: 'pro.card.iges.title',
+      bodyKey: 'pro.card.iges.body',
+      margin: const EdgeInsets.only(top: 12),
+      onOpen: () => _openPro(hit!),
+    );
+  }
+
   String _time(S s, Range r) {
     final (key, params) = timeRangeKey(r);
     return s.t(key, params);
@@ -101,9 +150,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
     final t = Tokens.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 760; // also the right pane of the iPad split layout
     final est = _estimate(_s);
+    final st = AppScope.of(context);
     final viewer = _viewerCard(s, t, wide ? 420 : 250);
-    final stats = _statsSection(s, t);
-    final options = _optionsSection(s, t);
+    final stats = [_facesCard(st), ..._statsSection(s, t)];
+    final options = _optionsSection(s, t, st);
     return Scaffold(
       appBar: AppBar(
         title: Text(info.fileName, overflow: TextOverflow.ellipsis),
@@ -268,7 +318,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     ];
   }
 
-  List<Widget> _optionsSection(S s, Tokens t) {
+  List<Widget> _optionsSection(S s, Tokens t, AppState st) {
     final preset = _s.preset;
     final iges = _s.format == ExportFormat.iges;
     return [
@@ -280,7 +330,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
           showSelectedIcon: false,
           segments: [
             ButtonSegment(value: ExportFormat.step, label: Text(s.t('export.format.step'))),
-            ButtonSegment(value: ExportFormat.iges, label: Text(s.t('export.format.iges'))),
+            ButtonSegment(
+              value: ExportFormat.iges,
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(s.t('export.format.iges')),
+                  if (st.limits.igesRequiresPro && st.showProTags) ...[const SizedBox(width: 6), const ProTag()],
+                ]),
+              ),
+            ),
           ],
           selected: {_s.format},
           onSelectionChanged: (v) => _set(_s.copyWith(format: v.first)),
@@ -291,6 +350,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         child: Text(s.t(iges ? 'export.format.iges.desc' : 'export.format.step.desc'),
             style: TextStyle(fontSize: 13, color: t.label2)),
       ),
+      _igesCard(st),
       if (iges) ...[
         const SizedBox(height: 8),
         InfoBanner(kind: BannerKind.info, text: s.t('warn.iges.surfaces')),

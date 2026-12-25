@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../l10n/strings.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/pro_card.dart';
 import 'flow.dart';
 
 /// Done screen (ui-spec §4.9).
@@ -94,6 +95,10 @@ class DoneScreen extends StatelessWidget {
           icon: const Icon(Icons.folder_outlined),
           label: Text(s.t('done.save')),
         ),
+        // On iPad the home column beside this page has the card already.
+        if (detailNavigatorKey.currentState == null)
+          const ProCard(
+              id: 'home', titleKey: 'pro.card.done.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 16)),
         const SizedBox(height: 6),
         TextButton(
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: Text(s.t('done.another'))),

@@ -10,6 +10,7 @@ import '../state/history.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/history_list.dart';
+import '../widgets/pro_card.dart';
 import '../widgets/stl_drop.dart';
 import 'batch_screen.dart';
 import 'flow.dart';
@@ -78,12 +79,9 @@ class HomeScreen extends StatelessWidget {
             final path = await pickStl(context);
             if (path != null && context.mounted) await openModel(context, path);
           }),
-          Center(child: TextButton.icon(
-              key: const Key('batchButton'),
-              icon: const Icon(Icons.library_add_outlined, size: 18),
-              label: Text(s.t('batch.entry') + (state.limits.batchRequiresPro && !state.isPro ? '  · ${s.t('batch.entry.pro')}' : '')),
-              onPressed: () => startBatchFlow(context),
-            )),
+          const SizedBox(height: 12),
+          const _BatchButton(),
+          const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),
           const SizedBox(height: 8),
           Center(
             child: TextButton.icon(
@@ -208,6 +206,34 @@ class _ImportCard extends StatelessWidget {
   }
 }
 
+/// Batch conversion, the main Pro feature: a full-width button, tagged "Pro" for free users.
+class _BatchButton extends StatelessWidget {
+  const _BatchButton();
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final t = Tokens.of(context);
+    final state = AppScope.of(context);
+    return OutlinedButton(
+      key: const Key('batchButton'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(50),
+        backgroundColor: t.surface,
+        side: BorderSide(color: t.accent.withValues(alpha: 0.35)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      ),
+      onPressed: () => startBatchFlow(context),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.library_add_outlined, size: 20),
+        const SizedBox(width: 8),
+        Flexible(child: Text(s.t('batch.entry'), textAlign: TextAlign.center)),
+        if (state.limits.batchRequiresPro && state.showProTags) ...[const SizedBox(width: 8), const ProTag()],
+      ]),
+    );
+  }
+}
+
 class HistoryTile extends StatelessWidget {
   const HistoryTile({super.key, required this.entry});
   final HistoryEntry entry;
@@ -270,12 +296,9 @@ class _SplitHome extends StatelessWidget {
           final path = await pickStl(context);
           if (path != null && context.mounted) await openModel(context, path);
         }),
-        Center(child: TextButton.icon(
-              key: const Key('batchButton'),
-              icon: const Icon(Icons.library_add_outlined, size: 18),
-              label: Text(s.t('batch.entry') + (state.limits.batchRequiresPro && !state.isPro ? '  · ${s.t('batch.entry.pro')}' : '')),
-              onPressed: () => startBatchFlow(context),
-            )),
+        const SizedBox(height: 12),
+        const _BatchButton(),
+        const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),
         const SizedBox(height: 4),
         Center(
           child: TextButton.icon(
@@ -322,16 +345,22 @@ class _SplitHome extends StatelessWidget {
         SizedBox(width: splitLeftWidth, child: left),
         VerticalDivider(width: 1, thickness: 1, color: t.separator),
         Expanded(
-          // Screens in the right pane lay out for the pane's width, not the window's.
-          child: MediaQuery(
-            data: mq.copyWith(size: Size(rightWidth, size.height)),
-            // Own messenger: snack bars raised in the right pane show only there,
-            // and the left column's do not appear twice.
-            child: ScaffoldMessenger(
-              child: HeroControllerScope.none(
-                child: Navigator(
-                  key: detailNavigatorKey,
-                  onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => const _DetailPlaceholder())],
+          // Own semantics node: the pane's routes hide what is painted before them
+          // from VoiceOver, which would be the whole left column.
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            // Screens in the right pane lay out for the pane's width, not the window's.
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(rightWidth, size.height)),
+              // Own messenger: snack bars raised in the right pane show only there,
+              // and the left column's do not appear twice.
+              child: ScaffoldMessenger(
+                child: HeroControllerScope.none(
+                  child: Navigator(
+                    key: detailNavigatorKey,
+                    onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => const _DetailPlaceholder())],
+                  ),
                 ),
               ),
             ),
