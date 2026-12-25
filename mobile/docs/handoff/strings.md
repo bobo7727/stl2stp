@@ -277,15 +277,15 @@
 | `pro.buy` | 解锁 Pro — {price} | Unlock Pro — {price} | screens/paywall_screen.dart |
 | `pro.cancelled` | 已取消购买 | Purchase cancelled | screens/paywall_screen.dart |
 | `pro.card.action` | 看看 Pro 包含什么 | See what’s included | widgets/pro_card.dart |
-| `pro.card.batch.body` | 免费版一次转换一个文件。用 Pro 可以把这些文件一起转完。 | The free version converts one file at a time. With Pro, these all run in one go. | screens/batch_screen.dart |
-| `pro.card.body` | 还能导出 IGES，转换超过 {limit} 个面的大模型。 | Plus IGES export and models over {limit} faces. | screens/done_screen.dart, screens/home_screen.dart, screens/settings_screen.dart |
+| `pro.card.batch.body` | 免费版一次转换一个文件。用 Pro 可以把这台设备能转换的文件一起转完。 | The free version converts one file at a time. With Pro, all files this device can convert run in one go. | screens/batch_screen.dart |
+| `pro.card.body` | 还能导出 IGES，转换超过 {limit} 个面的大模型（视设备内存而定）。 | Plus IGES export and models over {limit} faces (depends on device memory). | screens/done_screen.dart, screens/home_screen.dart, screens/settings_screen.dart |
 | `pro.card.close` | 关闭，不再显示 | Close and don’t show again | widgets/pro_card.dart |
 | `pro.card.done.title` | 下次可以一次转换最多 {max} 个文件 | Next time, convert up to {max} files at once | screens/done_screen.dart |
 | `pro.card.iges.body` | IGES 导出属于 Pro。这个模型导出为 STEP 是免费的。 | IGES export is part of Pro. Exporting this model to STEP is free. | screens/preview_screen.dart |
 | `pro.card.iges.title` | 把这个模型导出为 IGES | Export this model as IGES | screens/preview_screen.dart |
 | `pro.card.large.title` | 转换这样的大模型 | Convert large models like this one | screens/error_screen.dart, screens/preview_screen.dart |
 | `pro.card.limit.body` | 用 Pro 转换，没有 {limit} 个面的限制。 | With Pro, the {limit}-face limit does not apply. | screens/error_screen.dart |
-| `pro.card.near.body` | 免费版最多转换 {limit} 个面，这个模型有 {faces} 个。更大的模型可以用 Pro 转换。 | It has {faces} faces and converts free. Above {limit} faces you need Pro. | screens/preview_screen.dart |
+| `pro.card.near.body` | 它有 {faces} 个面，导出 STEP 免费。导出 IGES，或转换超过 {limit} 个面，需要 Pro。 | It has {faces} faces, so STEP export is free. IGES, and converting more than {limit} faces, need Pro. | screens/preview_screen.dart |
 | `pro.card.near.title` | 这个模型快到免费上限了 | This model is close to the free limit | screens/preview_screen.dart |
 | `pro.card.no_price` | 一次买断，不是订阅 | One-time purchase, not a subscription | widgets/pro_card.dart |
 | `pro.card.price` | {price}，一次买断，不是订阅 | {price} · One-time purchase, not a subscription | widgets/pro_card.dart |
@@ -293,7 +293,7 @@
 | `pro.failed` | 购买未完成：{msg} | Purchase did not complete: {msg} | screens/paywall_screen.dart |
 | `pro.feature.batch` | 一次转换多个文件 | Convert many files at once | screens/paywall_screen.dart（动态键） |
 | `pro.feature.iges` | 导出 IGES，可用于 SolidWorks、UG 等 | IGES export for SolidWorks, UG and more | screens/paywall_screen.dart（动态键） |
-| `pro.feature.large` | 超过 {limit} 个面的大模型 | Models over {limit} faces | screens/paywall_screen.dart（动态键） |
+| `pro.feature.large` | 超过 {limit} 个面的大模型（视设备内存而定） | Models over {limit} faces (depends on device memory) | screens/paywall_screen.dart（动态键） |
 | `pro.free_note` | 免费：{limit} 个面以内的模型可导出 STEP。 | Free: STEP export for models up to {limit} faces. | screens/paywall_screen.dart |
 | `pro.later` | 以后再说 | Not now | screens/paywall_screen.dart |
 | `pro.not_active` | App Store 已处理购买，但 Pro 还没有生效。请稍后点“恢复购买”，无需再次付款。 | The App Store processed the purchase, but Pro is not active yet. Tap Restore Purchases later; there is no need to pay again. | screens/paywall_screen.dart |
@@ -303,7 +303,7 @@
 | `pro.price_retry` | 重试 | Retry | screens/paywall_screen.dart |
 | `pro.reason.batch` | 一次转换多个文件属于 Pro。 | Converting several files at once is part of Pro. | purchase/free_tier.dart（动态键） |
 | `pro.reason.iges` | IGES 导出属于 Pro。 | IGES export is part of Pro. | purchase/free_tier.dart（动态键） |
-| `pro.reason.triangles` | 这个模型有 {faces} 个面。免费版最多转换 {limit} 个面。 | This model has {faces} faces. Free conversion covers up to {limit}. | purchase/free_tier.dart（动态键） |
+| `pro.reason.triangles` | 这个模型有 {faces} 个面。免费版最多转换 {limit} 个面。 | This model has {faces} faces. Free conversion covers up to {limit}. | screens/preview_screen.dart, purchase/free_tier.dart（动态键） |
 | `pro.reduce` | 减到 {percent}% 免费转换 | Reduce to {percent}% and convert free | screens/paywall_screen.dart |
 | `pro.reduce.step` | 减到 {percent}% 并导出 STEP（免费） | Reduce to {percent}% and export STEP free | screens/paywall_screen.dart |
 | `pro.restore` | 恢复购买 | Restore Purchases | screens/paywall_screen.dart |

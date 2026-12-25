@@ -84,13 +84,6 @@ class ErrorScreen extends StatelessWidget {
               const SizedBox(height: 16),
               InfoBanner(key: const Key('errorNotice'), kind: BannerKind.warn, text: notice!),
             ],
-            if (kind == ErrorKind.freeLimit)
-              ProCard(
-                titleKey: 'pro.card.large.title',
-                bodyKey: 'pro.card.limit.body',
-                reason: LimitHit(LimitKind.triangles, limit: limit ?? 0, value: faces ?? 0),
-                margin: const EdgeInsets.only(top: 20),
-              ),
             const Spacer(flex: 2),
             if (onPrimary != null)
               FilledButton(key: const Key('errorPrimary'), onPressed: () => onPrimary!(context), child: Text(primary)),
@@ -108,6 +101,14 @@ class ErrorScreen extends StatelessWidget {
               },
               child: Text(secondary),
             ),
+            // Below the buttons: they stay on the first screen.
+            if (kind == ErrorKind.freeLimit && AppScope.of(context).fitsDevice(faces ?? 0))
+              ProCard(
+                titleKey: 'pro.card.large.title',
+                bodyKey: 'pro.card.limit.body',
+                reason: LimitHit(LimitKind.triangles, limit: limit ?? 0, value: faces ?? 0),
+                margin: const EdgeInsets.only(top: 12),
+              ),
           ]),
         ))]),
       ),

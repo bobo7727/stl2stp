@@ -41,9 +41,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
 RELEASE_VERSION = "1.0.1"
-# 1.0.0 (102) is uploaded. App Store Connect is asked too; this holds even if
+# 1.0.0 (103) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
-UPLOADED_BUILD = 102
+UPLOADED_BUILD = 103
 ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS
 RUNNER_RELEASE_ID = "97C147071CF9000F007C117D"

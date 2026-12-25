@@ -199,32 +199,46 @@ class AppState extends ChangeNotifier {
 
   // ---- showing Pro (display only: the limits above decide what is allowed) ----
   int _storeCalls = 0;
-  bool _purchaseUnfinished = false;
   int _converting = 0;
 
-  /// Locked features carry a "Pro" tag: there is something to sell, and it is
-  /// certain that this user does not own it.
-  bool get showProTags =>
-      !limits.isNone &&
-      purchase.proForSale &&
-      !isPro &&
-      purchase.entitlementSettled &&
-      _storeCalls == 0 &&
-      !_purchaseUnfinished;
+  /// The store took a purchase that is not active yet ("no need to pay again"):
+  /// nothing is offered for a while, also after a restart. Not for good, as it
+  /// may have been declined. Only for display; what unlocks Pro is the store.
+  static const _kUnfinished = 'proPurchaseUnfinishedAt';
+  static const _unfinishedFor = Duration(hours: 72);
 
-  /// Pro cards may be shown: as [showProTags], but never during a conversion
-  /// (on iPad the home column stays visible beside it).
+  bool get _purchaseUnfinished {
+    final at = prefs.getInt(_kUnfinished);
+    return at != null &&
+        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)).abs() < _unfinishedFor;
+  }
+
+  /// Pro cards have a place on the page: there is something to sell, and it is
+  /// certain that this user does not own it.
+  bool get hasProCards =>
+      !limits.isNone && purchase.proForSale && !isPro && purchase.entitlementSettled && !_purchaseUnfinished;
+
+  /// Locked features carry a "Pro" tag. Not while the store is busy.
+  bool get showProTags => hasProCards && _storeCalls == 0;
+
+  /// Pro cards can be seen: as [showProTags], but never during a conversion (on
+  /// iPad the home column stays visible beside it). Until then they only keep
+  /// their place, so that nothing on the page moves.
   bool get showProCards => showProTags && _converting == 0;
 
-  /// Runs a purchase or restore; nothing is offered while the store is busy, nor
-  /// after it took a purchase that is not active yet ("no need to pay again").
+  /// Whether this device could convert [faces] faces unreduced. If not, Pro is
+  /// no help and is not offered for them.
+  bool fitsDevice(int faces) =>
+      memoryGuard.check(faces, const ConvertSettings(), memoryBudgetBytes).level != MemoryLevel.refuse;
+
+  /// Runs a purchase or restore; nothing is offered while the store is busy.
   Future<PurchaseResult> askStore(Future<PurchaseResult> Function() action) async {
     _storeCalls++;
     notifyListeners();
     try {
       final r = await action();
       if (!isPro && const {PurchaseOutcome.pending, PurchaseOutcome.unverified, PurchaseOutcome.notActive}.contains(r.outcome)) {
-        _purchaseUnfinished = true;
+        prefs.setInt(_kUnfinished, DateTime.now().millisecondsSinceEpoch);
       }
       return r;
     } finally {
@@ -233,8 +247,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Cards the user can close; closed ones stay closed.
-  static const closableProCards = ['home', 'near', 'done'];
+  /// Cards the user can close; closed ones stay closed. 'home' is also the card
+  /// on the result page: closing either closes both.
+  static const closableProCards = ['home', 'near'];
 
   bool proCardClosed(String id) => prefs.getBool('proCardClosed.$id') ?? false;
 
@@ -246,7 +261,7 @@ class AppState extends ChangeNotifier {
   void _purchaseChanged() {
     if (isPro) {
       // Owned now. After a refund the app starts over, with every card.
-      _purchaseUnfinished = false;
+      if (prefs.containsKey(_kUnfinished)) prefs.remove(_kUnfinished);
       for (final id in closableProCards.where(proCardClosed)) {
         prefs.remove('proCardClosed.$id');
       }

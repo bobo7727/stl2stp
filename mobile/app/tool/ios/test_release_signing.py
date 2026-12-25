@@ -81,7 +81,7 @@ class Fixtures(unittest.TestCase):
         env.update(changes)
         return mock.patch.dict(os.environ, env)
 
-    def project(self, build=103, version=release.RELEASE_VERSION):
+    def project(self, build=104, version=release.RELEASE_VERSION):
         root = self.tmp / "project"
         root.mkdir(exist_ok=True)
         (root / "pubspec.yaml").write_text("name: x\nversion: %s+%s\n" % (version, build))
@@ -98,7 +98,7 @@ class Fixtures(unittest.TestCase):
             return {"data": [{"attributes": {"version": str(latest)}}]}
         return fetch
 
-    def preflight(self, latest=102, build=103, **env):
+    def preflight(self, latest=103, build=104, **env):
         with self.env(**env), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
             release.preflight(fetch=self.asc(latest), root=self.project(build))
         return out.getvalue()
@@ -147,9 +147,9 @@ class PreflightTest(Fixtures):
             self.assertFails(text, IOS_PROFILE_BASE64=data)
 
     def test_build_number_must_be_new(self):
-        self.assertFails("which is uploaded", build=102, latest=1)
-        self.assertFails("not above App Store Connect", build=103, latest=103)
-        self.assertFails("not above App Store Connect", build=104, latest=200)
+        self.assertFails("which is uploaded", build=103, latest=1)
+        self.assertFails("not above App Store Connect", build=104, latest=104)
+        self.assertFails("not above App Store Connect", build=105, latest=200)
 
     def test_marketing_version_is_fixed(self):
         with self.assertRaisesRegex(release.CheckError, "version must be"):
@@ -220,7 +220,7 @@ class SigningSetupTest(Fixtures):
         app.mkdir(exist_ok=True)
         info = {"CFBundleIdentifier": release.BUNDLE_ID, "CFBundleName": "STL2STP",
                 "CFBundleDisplayName": "STL2STP", "CFBundleShortVersionString": release.RELEASE_VERSION,
-                "CFBundleVersion": "103", "ITSAppUsesNonExemptEncryption": False}
+                "CFBundleVersion": "104", "ITSAppUsesNonExemptEncryption": False}
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
         with mock.patch("sys.stdout"):
             release.verify_app(app, self.project())

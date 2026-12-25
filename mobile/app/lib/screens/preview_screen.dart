@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/estimate.dart';
 import '../core/models.dart';
-import '../core/memory_guard.dart';
 import '../l10n/strings.dart';
 import '../purchase/free_tier.dart';
 import '../state/app_state.dart';
@@ -89,14 +88,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
         context, MaterialPageRoute(builder: (_) => ConvertingScreen(request: req, model: widget.model)));
   }
 
-  /// The limit to explain on the page, before the user runs into it. Null when
-  /// this device could not convert the file anyway: Pro would not help.
-  LimitHit? _shownLimit(AppState st) {
-    final hit = st.limitFor(info.faces, _s);
-    if (hit == null) return null;
-    return st.memoryGuard.check(info.faces, _s, st.memoryBudgetBytes).level == MemoryLevel.refuse ? null : hit;
-  }
-
   /// The purchase page for [hit]; its free alternative converts, as it says.
   Future<void> _openPro(LimitHit hit) async {
     final r = await Navigator.push<PaywallResult>(
@@ -106,27 +97,37 @@ class _PreviewScreenState extends State<PreviewScreen> {
     await _convert();
   }
 
-  /// Above the numbers: over the free face limit, or close to it.
+  /// Faces from which the card above the numbers explains the free limit.
+  static const _nearLimit = 0.8;
+
+  /// Over the free face limit, or close to it. This and [_igesCard] depend on
+  /// the file only, never on the reduce settings: a card that came or went with
+  /// them would move the slider away from the finger.
   Widget _facesCard(AppState st) {
-    const margin = EdgeInsets.only(bottom: 12);
-    final hit = _shownLimit(st);
-    if (hit?.kind == LimitKind.triangles) {
-      return ProCard(
-        titleKey: 'pro.card.large.title',
-        bodyKey: hit!.messageKey,
-        params: {'faces': formatCount(hit.value)},
-        margin: margin,
-        onOpen: () => _openPro(hit),
-      );
-    }
     final max = st.limits.maxTriangles;
-    if (max == null || _s.simplify || info.faces > max || info.faces < max * 0.8) return const SizedBox.shrink();
+    if (max == null || info.faces < max * _nearLimit || !st.fitsDevice(info.faces)) return const SizedBox.shrink();
+    final over = info.faces > max;
+    final hit = st.limitFor(info.faces, _s);
     return ProCard(
-      id: 'near',
-      titleKey: 'pro.card.near.title',
-      bodyKey: 'pro.card.near.body',
+      id: over ? null : 'near',
+      titleKey: over ? 'pro.card.large.title' : 'pro.card.near.title',
+      bodyKey: over ? 'pro.reason.triangles' : 'pro.card.near.body',
       params: {'faces': formatCount(info.faces)},
-      margin: margin,
+      margin: const EdgeInsets.only(bottom: 12),
+      onOpen: hit == null ? null : () => _openPro(hit),
+    );
+  }
+
+  /// Under the format, for files too small for [_facesCard]: never two cards.
+  Widget _igesCard(AppState st) {
+    final max = st.limits.maxTriangles;
+    final hit = st.limitFor(info.faces, _s);
+    if (hit?.kind != LimitKind.iges || (max != null && info.faces >= max * _nearLimit)) return const SizedBox.shrink();
+    return ProCard(
+      titleKey: 'pro.card.iges.title',
+      bodyKey: 'pro.card.iges.body',
+      margin: const EdgeInsets.only(top: 12),
+      onOpen: () => _openPro(hit!),
     );
   }
 
@@ -316,7 +317,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
   List<Widget> _optionsSection(S s, Tokens t, AppState st) {
     final preset = _s.preset;
     final iges = _s.format == ExportFormat.iges;
-    final hit = _shownLimit(st);
     return [
       SectionHeader(s.t('export.format'), trailing: const HelpButton(topic: 'step_iges')),
       SizedBox(
@@ -346,13 +346,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         child: Text(s.t(iges ? 'export.format.iges.desc' : 'export.format.step.desc'),
             style: TextStyle(fontSize: 13, color: t.label2)),
       ),
-      if (hit?.kind == LimitKind.iges)
-        ProCard(
-          titleKey: 'pro.card.iges.title',
-          bodyKey: 'pro.card.iges.body',
-          margin: const EdgeInsets.only(top: 12),
-          onOpen: () => _openPro(hit!),
-        ),
+      _igesCard(st),
       if (iges) ...[
         const SizedBox(height: 8),
         InfoBanner(kind: BannerKind.info, text: s.t('warn.iges.surfaces')),

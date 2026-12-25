@@ -158,12 +158,16 @@ class _BatchScreenState extends State<BatchScreen> {
     final state = AppScope.of(context);
     String? skip(BatchInput i) =>
         i.faces == null ? null : batchSkipReason(i.faces!, _settings, state.memoryGuard, state.memoryBudgetBytes);
+    // Pro helps here from two files this device can convert. Not measured with the
+    // chosen preset: the card must not come and go above the preset switch.
+    final several = _inputs.where((i) => i.faces == null
+            ? _reading
+            : batchSkipReason(i.faces!, const ConvertSettings(), state.memoryGuard, state.memoryBudgetBytes) == null).length > 1;
     final ready = _inputs.where((i) => i.faces != null && skip(i) == null).length;
     return Scaffold(
       appBar: AppBar(title: Text(s.t('batch.title'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        // Not when this device can convert none of the files.
-        if (state.batchLimit() != null && (_reading || ready > 0))
+        if (state.batchLimit() != null && several)
           ProCard(
             titleKey: 'pro.card.title',
             bodyKey: 'pro.card.batch.body',

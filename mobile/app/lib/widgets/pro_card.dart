@@ -12,8 +12,9 @@ const _proBlue = Color(0xFF0A4FB3);
 const _proBlueLight = Color(0xFF1D63D8);
 
 /// What Pro adds, with the store's price, on the page where it is useful. It
-/// opens the purchase page only when tapped. Shows nothing unless
-/// [AppState.showProCards].
+/// opens the purchase page only when tapped. Nothing at all unless
+/// [AppState.hasProCards]; an empty space of the same size while
+/// [AppState.showProCards] is false.
 class ProCard extends StatelessWidget {
   const ProCard({
     super.key,
@@ -45,7 +46,7 @@ class ProCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = AppScope.of(context);
     final id = this.id;
-    if (!st.showProCards || (id != null && st.proCardClosed(id))) return const SizedBox.shrink();
+    if (!st.hasProCards || (id != null && st.proCardClosed(id))) return const SizedBox.shrink();
     final s = S.of(context);
     final all = {
       'max': maxBatchFiles,
@@ -53,7 +54,12 @@ class ProCard extends StatelessWidget {
       ...params,
     };
     final price = st.purchase.product?.priceLabel;
-    return Padding(
+    return Visibility(
+      visible: st.showProCards,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: Padding(
       padding: margin,
       child: Semantics(
         container: true,
@@ -111,6 +117,7 @@ class ProCard extends StatelessWidget {
             ),
           ]),
         ),
+      ),
       ),
     );
   }

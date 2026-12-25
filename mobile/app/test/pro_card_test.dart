@@ -33,9 +33,12 @@ class _Engine extends DemoEngine {
 
   /// Faces of every file; null = unreadable.
   int? faces = 100;
+  Map<String, int> facesOf = {};
   @override
-  Future<MeshInfo> inspect(String path) async =>
-      faces == null ? throw LoadException(CoreStatus.errorFormat, 'x') : _model(faces!).info;
+  Future<MeshInfo> inspect(String path) async {
+    final n = facesOf[path] ?? faces;
+    return n == null ? throw LoadException(CoreStatus.errorFormat, 'x') : _model(n).info;
+  }
   @override
   Future<ConvertResult> convert(ConvertRequest request,
       {required void Function(ConvertProgress) onProgress, required CancelToken cancel}) async {
@@ -110,7 +113,17 @@ void main() {
   }
 
   Finder card(String id) => find.byKey(Key('proCard.$id'));
-  final anyCard = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('proCard.'));
+  // Cards the user can see: one that only holds its place does not count.
+  final anyCard = find.byElementPredicate((e) {
+    final key = e.widget.key;
+    if (key is! ValueKey<String> || !key.value.startsWith('proCard.')) return false;
+    var visible = true;
+    e.visitAncestorElements((a) {
+      final w = a.widget;
+      return visible = !(w is Visibility && !w.visible);
+    });
+    return visible;
+  });
   final tag = find.byType(ProTag);
   final paywall = find.byKey(const Key('proTitle'));
   Finder open(String id) => find.byKey(Key('proCardOpen.$id'));
@@ -303,12 +316,11 @@ void main() {
   });
 
   group('closing', () {
-    testWidgets('home, near and result cards close one by one and stay closed after a restart', (tester) async {
+    testWidgets('home and near cards close one by one and stay closed after a restart', (tester) async {
       final st = await makeState(tester);
       for (final (id, page) in [
         ('home', null),
         ('near', PreviewScreen(model: _model(45000))),
-        ('done', _done()),
       ]) {
         await show(tester, st, page);
         expect(card(id), findsOneWidget);
@@ -322,7 +334,7 @@ void main() {
         await show(tester, again, page);
         expect(anyCard, findsNothing);
       }
-      expect(AppState.closableProCards, ['home', 'near', 'done']);
+      expect(AppState.closableProCards, ['home', 'near']);
     });
   });
 
@@ -359,10 +371,13 @@ void main() {
       expect(engine.requests.single.settings.keepPercent, 80);
     });
 
-    testWidgets('reducing below the limit removes the card', (tester) async {
+    testWidgets('reduced below the limit: the card stays, its button opens the plain purchase page', (tester) async {
       await show(tester, await makeState(tester),
           PreviewScreen(model: _model(60000), initialSettings: const ConvertSettings(simplify: true, keepPercent: 50)));
-      expect(anyCard, findsNothing);
+      await tester.tap(open('pro.card.large.title'));
+      await tester.pumpAndSettle();
+      expect(paywall, findsOneWidget);
+      expect(find.byKey(const Key('freeOption')), findsNothing);
     });
 
     testWidgets('a file this device cannot convert is no reason to buy', (tester) async {
@@ -395,6 +410,234 @@ void main() {
     });
   });
 
+  // Found in review: none of these may come back.
+  group('nothing moves under the finger', () {
+    Future<void> openAdvanced(WidgetTester tester) async {
+      final toggle = find.byKey(const Key('advancedToggle'));
+      await tester.dragUntilVisible(toggle, find.byType(ListView).last, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (size, format) in [
+      (const Size(390, 844), ExportFormat.step),
+      (const Size(390, 844), ExportFormat.iges),
+      (const Size(1180, 820), ExportFormat.iges),
+    ]) {
+      testWidgets('${size.width.toInt()} wide, ${format.label}: dragging "keep" across the free limit', (tester) async {
+        await show(tester, await makeState(tester, size: size),
+            PreviewScreen(model: _model(60000), initialSettings: ConvertSettings(format: format, simplify: true, keepPercent: 80)));
+        await openAdvanced(tester);
+        final slider = find.byType(Slider);
+        await Scrollable.ensureVisible(tester.element(slider), alignment: 0.85); // the top card is still near
+        await tester.pumpAndSettle();
+        final box = tester.getRect(slider);
+        double value() => tester.widget<Slider>(slider).value;
+        final step = (box.width - 48) / 90; // points per percent
+        final finger = await tester.startGesture(Offset(box.left + 24 + 60 * step, box.center.dy));
+        await finger.moveBy(Offset(8 * step, 0)); // recognised as a drag, still under the limit
+        await tester.pump();
+        expect(tester.getRect(slider), box);
+        var expected = value();
+        expect(expected, inInclusiveRange(65, 80));
+        for (final move in [5, 5, 5, -10, -10, -15]) {
+          await finger.moveBy(Offset(move * step, 0));
+          await tester.pump(const Duration(milliseconds: 50));
+          expected += move;
+          expect(slider, findsOneWidget);
+          expect(tester.getRect(slider), box, reason: 'moved away from the finger at $expected');
+          expect(value(), closeTo(expected, 5), reason: 'does not follow the finger');
+        }
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+    }
+
+    for (final faces in [45000, 60000]) {
+      testWidgets('$faces faces: the reduce switch stays where it was tapped', (tester) async {
+        await show(tester, await makeState(tester, size: const Size(390, 844)), PreviewScreen(model: _model(faces)));
+        await openAdvanced(tester);
+        final sw = find.byKey(const Key('simplifySwitch'));
+        await Scrollable.ensureVisible(tester.element(sw), alignment: 0.85); // the top card is still near
+        await tester.pumpAndSettle();
+        final y = tester.getTopLeft(sw).dy;
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(sw);
+          await tester.pumpAndSettle();
+          expect(tester.getTopLeft(sw).dy, y);
+        }
+      });
+    }
+
+    testWidgets('45,000 faces and IGES: one card, true for both formats; its button names IGES', (tester) async {
+      await show(tester, await makeState(tester), PreviewScreen(model: _model(45000)));
+      for (final f in ['IGES', 'STEP', 'IGES']) {
+        await tester.tap(find.descendant(of: find.byKey(const Key('formatSegment')), matching: find.text(f)));
+        await tester.pumpAndSettle();
+        expect(anyCard, findsOneWidget);
+        expect(find.text('It has 45,000 faces, so STEP export is free. IGES, and converting more than 50,000 faces, need Pro.'),
+            findsOneWidget);
+      }
+      await tester.tap(open('near'));
+      await tester.pumpAndSettle();
+      expect(find.text('IGES export is part of Pro.'), findsOneWidget);
+    });
+
+    testWidgets('reduced but still over: the card has the number shown below it', (tester) async {
+      await show(tester, await makeState(tester),
+          PreviewScreen(model: _model(60000), initialSettings: const ConvertSettings(simplify: true, keepPercent: 95)));
+      expect(find.text('This model has 60,000 faces. Free conversion covers up to 50,000.'), findsOneWidget);
+    });
+
+    testWidgets('restore in settings: the row keeps its place while the store is busy', (tester) async {
+      final native = FakeNative()..restoreGate = Completer();
+      addTearDown(native.dispose);
+      final st = await makeState(tester, store: IosStoreService.new);
+      unawaited(st.purchase.init());
+      await show(tester, st, const SettingsScreen());
+      final semantics = tester.ensureSemantics();
+      final row = find.byKey(const Key('settingsRestore'));
+      final y = tester.getTopLeft(row).dy;
+      final button = tester.getCenter(open('pro.card.title'));
+      final spoken = find.semantics.byLabel('Convert up to 50 files at once');
+      expect(spoken, findsOne);
+      await tester.tap(row);
+      await tester.pump();
+      expect(anyCard, findsNothing);
+      expect(tester.getTopLeft(row).dy, y);
+      expect(spoken, findsNothing, reason: 'silent for VoiceOver too');
+      await tester.tapAt(button);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(paywall, findsNothing);
+      native.restoreGate!.complete();
+      await tester.pumpAndSettle();
+      expect(anyCard, findsOneWidget);
+      expect(tester.getTopLeft(row).dy, y);
+      semantics.dispose();
+    });
+
+    testWidgets('iPad: the home column does not jump when a conversion starts or ends', (tester) async {
+      final st = await makeState(tester, size: const Size(1180, 1400));
+      await show(tester, st);
+      final below = find.text('How do I import an STL?');
+      final y = tester.getTopLeft(below).dy;
+      engine.gate = Completer();
+      final running = st.convert(st.requestFor(_model(100).info, const ConvertSettings()),
+          onProgress: (_) {}, cancel: engine.newCancelToken());
+      await tester.pump();
+      expect(anyCard, findsNothing);
+      expect(tester.getTopLeft(below).dy, y);
+      engine.gate!.complete();
+      await running;
+      await tester.pumpAndSettle();
+      expect(anyCard, findsOneWidget);
+    });
+  });
+
+  group('found in review', () {
+    for (final outcome in ['pending', 'notActive', 'unverified']) {
+      testWidgets('$outcome purchase: still not offered after a restart, for three days', (tester) async {
+        final native = FakeNative()..buyProReply = {'outcome': outcome};
+        addTearDown(native.dispose);
+        final st = await makeState(tester, store: IosStoreService.new);
+        unawaited(st.purchase.init());
+        await show(tester, st);
+        expect(card('home'), findsOneWidget);
+        final buying = st.askStore(st.purchase.buyPro);
+        await tester.pumpAndSettle();
+        await buying;
+        AppState restart() => AppState(
+            engine: engine, prefs: st.prefs, outputDir: st.outputDir, purchase: st.purchase, limits: st.limits);
+        await show(tester, restart());
+        expect(anyCard, findsNothing);
+        expect(tag, findsNothing);
+        await st.prefs.setInt(
+            'proPurchaseUnfinishedAt', DateTime.now().subtract(const Duration(hours: 73)).millisecondsSinceEpoch);
+        await show(tester, restart());
+        expect(card('home'), findsOneWidget, reason: 'declined or forgotten by then');
+      });
+    }
+
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(375, 667), 1.0),
+      (const Size(375, 667), 1.35),
+    ]) {
+      testWidgets('over the limit, ${size.width.toInt()}×${size.height.toInt()} ×$scale: both buttons before the card, on screen',
+          (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await show(tester, await makeState(tester, size: size), _overLimit());
+        final primary = tester.getRect(find.byKey(const Key('errorPrimary')));
+        expect(primary.bottom, lessThanOrEqualTo(size.height));
+        expect(tester.getRect(find.text('Back')).bottom, lessThanOrEqualTo(size.height));
+        expect(tester.getTopLeft(card('pro.card.large.title')).dy, greaterThan(primary.bottom));
+      });
+    }
+
+    testWidgets('over the limit with more faces than this device can hold: no card', (tester) async {
+      await show(tester, await makeState(tester, budget: 1500 * 1000 * 1000),
+          ErrorScreen(kind: ErrorKind.freeLimit, faces: 400000, limit: 50000, onPrimary: (_) {}));
+      expect(anyCard, findsNothing);
+    });
+
+    for (final (first, second) in [('home', 'result'), ('result', 'home')]) {
+      testWidgets('closing the card on the $first page closes it on the $second page; a refund brings back both',
+          (tester) async {
+        final st = await makeState(tester);
+        await show(tester, st, pages[first]!());
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+        await show(tester, st, pages[second]!());
+        expect(anyCard, findsNothing);
+        for (final other in ['settings', 'preview near the limit', 'preview IGES', 'batch setup']) {
+          await show(tester, st, pages[other]!());
+          expect(anyCard, findsOneWidget, reason: other);
+        }
+        final buying = st.purchase.buyPro();
+        await tester.pumpAndSettle();
+        await buying;
+        await (st.purchase as MockPurchaseService).reset();
+        for (final page in [first, second]) {
+          await show(tester, st, pages[page]!());
+          expect(anyCard, findsOneWidget, reason: page);
+        }
+      });
+    }
+
+    testWidgets('batch: only when at least two files fit, whatever the preset', (tester) async {
+      final st = await makeState(tester, budget: 1500 * 1000 * 1000);
+      await show(tester, st, const BatchScreen(paths: ['/tmp/a.stl']));
+      expect(anyCard, findsNothing, reason: 'one file');
+      engine.facesOf = {'/tmp/big.stl': 100000}; // fits only with the "smaller" preset
+      await show(tester, st, const BatchScreen(paths: ['/tmp/a.stl', '/tmp/big.stl']));
+      expect(anyCard, findsNothing, reason: 'one of two fits');
+      await show(tester, st, const BatchScreen(paths: ['/tmp/a.stl', '/tmp/big.stl', '/tmp/c.stl']));
+      expect(anyCard, findsOneWidget);
+      expect(find.textContaining('all files this device can convert'), findsOneWidget);
+      await show(tester, st, const BatchScreen(paths: ['/tmp/a.stl', '/tmp/big.stl']));
+      final presets = find.byKey(const Key('batchPreset'));
+      for (final p in ['Smaller File', 'Stricter']) {
+        await tester.tap(find.descendant(of: presets, matching: find.text(p)));
+        await tester.pumpAndSettle();
+        expect(anyCard, findsNothing, reason: '$p must not push the presets down');
+      }
+    });
+
+    test('a store error is announced: the page waiting for it is redrawn', () async {
+      final native = FakeNative()..failStart = true;
+      addTearDown(native.dispose);
+      SharedPreferences.setMockInitialValues({});
+      final s = IosStoreService(await SharedPreferences.getInstance());
+      var settled = false;
+      s.addListener(() => settled |= s.entitlementSettled);
+      await s.confirmEntitlement(); // only asks; init() would notify anyway
+      expect(settled, isTrue);
+      s.dispose();
+    });
+  });
+
   testWidgets('nothing on any visible page while a conversion runs (iPad: home stays beside it)', (tester) async {
     final st = await makeState(tester, size: const Size(1180, 1400));
     await show(tester, st);
@@ -412,7 +655,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DoneScreen), findsOneWidget);
     expect(card('home'), findsOneWidget);
-    expect(card('done'), findsNothing, reason: 'one card is enough');
+    expect(anyCard, findsOneWidget, reason: 'the one in the home column is enough');
   });
 
   group('layout', () {

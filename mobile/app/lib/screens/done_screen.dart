@@ -98,7 +98,7 @@ class DoneScreen extends StatelessWidget {
         // On iPad the home column beside this page has the card already.
         if (detailNavigatorKey.currentState == null)
           const ProCard(
-              id: 'done', titleKey: 'pro.card.done.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 16)),
+              id: 'home', titleKey: 'pro.card.done.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 16)),
         const SizedBox(height: 6),
         TextButton(
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: Text(s.t('done.another'))),

@@ -67,7 +67,13 @@ void main() {
   late AppState state;
 
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues({'onboardingSeen': true, 'language': 'en', 'themeMode': 'light'});
+    SharedPreferences.setMockInitialValues({
+      'onboardingSeen': true,
+      'language': 'en',
+      'themeMode': 'light',
+      // Store pictures must not show prices (App Review Guideline 2.3.7).
+      for (final id in AppState.closableProCards) 'proCardClosed.$id': true,
+    });
     await S.preload();
     final prefs = await SharedPreferences.getInstance();
     final purchase = createPurchaseService(prefs);
