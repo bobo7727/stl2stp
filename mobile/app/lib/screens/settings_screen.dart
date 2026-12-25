@@ -7,6 +7,7 @@ import '../purchase/purchase.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/pro_card.dart';
 import 'history_screen.dart';
 import 'help_screen.dart';
 import 'licenses_screen.dart';
@@ -14,7 +15,7 @@ import 'paywall_screen.dart';
 import 'support_screen.dart';
 
 /// Keep in sync with `version:` in pubspec.yaml.
-const appVersion = '1.0.0';
+const appVersion = '1.0.1';
 
 /// Settings (ui-spec §4.13).
 class SettingsScreen extends StatelessWidget {
@@ -38,6 +39,7 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(s.t('settings.title'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
         SectionHeader(s.t('settings.purchase')),
+        const ProCard(titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(bottom: 12)),
         Container(
           // The yellow outline marks the design placeholder; shipped iOS builds have none.
           decoration: st.tips.supported
@@ -45,13 +47,6 @@ class SettingsScreen extends StatelessWidget {
               : BoxDecoration(
                   border: Border.all(color: t.warning, style: BorderStyle.solid), borderRadius: BorderRadius.circular(12)),
           child: group([
-            if (st.tips.supported)
-              ListTile(
-                key: const Key('supportRow'),
-                title: Text(s.t('support.title')),
-                trailing: Icon(Icons.chevron_right, color: t.label3),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
-              ),
             // Pro status and restore (iOS: native StoreKit 2).
             if (st.purchase.proForSale)
             ListTile(
@@ -69,10 +64,18 @@ class SettingsScreen extends StatelessWidget {
               key: const Key('settingsRestore'),
               title: Text(s.t('settings.purchase.restore'), style: TextStyle(color: t.accent)),
               onTap: () async {
-                final r = await st.purchase.restore();
+                final r = await st.askStore(st.purchase.restore);
                 if (context.mounted) showPurchaseResult(context, r);
               },
             ),
+            // Below Pro: a tip unlocks nothing and must not look like the purchase.
+            if (st.tips.supported)
+              ListTile(
+                key: const Key('supportRow'),
+                title: Text(s.t('support.title')),
+                trailing: Icon(Icons.chevron_right, color: t.label3),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
+              ),
             if (st.purchase is MockPurchaseService)
               ListTile(
                 title: Text(s.t('x.reset_purchase'), style: TextStyle(color: t.label2)),

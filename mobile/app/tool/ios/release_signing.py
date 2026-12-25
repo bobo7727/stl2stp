@@ -40,7 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
-RELEASE_VERSION = "1.0.0"
+RELEASE_VERSION = "1.0.1"
 # 1.0.0 (102) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
 UPLOADED_BUILD = 102

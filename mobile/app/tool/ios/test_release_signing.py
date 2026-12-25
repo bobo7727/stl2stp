@@ -153,7 +153,7 @@ class PreflightTest(Fixtures):
 
     def test_marketing_version_is_fixed(self):
         with self.assertRaisesRegex(release.CheckError, "version must be"):
-            release.pubspec_build_number(self.project(version="1.0.1"))
+            release.pubspec_build_number(self.project(version="1.0.0"))
 
     def test_this_checkout_has_a_new_build_number(self):
         self.assertGreater(release.pubspec_build_number(), release.UPLOADED_BUILD)
@@ -219,7 +219,7 @@ class SigningSetupTest(Fixtures):
         app = self.tmp / "Runner.app"
         app.mkdir(exist_ok=True)
         info = {"CFBundleIdentifier": release.BUNDLE_ID, "CFBundleName": "STL2STP",
-                "CFBundleDisplayName": "STL2STP", "CFBundleShortVersionString": "1.0.0",
+                "CFBundleDisplayName": "STL2STP", "CFBundleShortVersionString": release.RELEASE_VERSION,
                 "CFBundleVersion": "103", "ITSAppUsesNonExemptEncryption": False}
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
         with mock.patch("sys.stdout"):

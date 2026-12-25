@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../core/estimate.dart';
 import '../l10n/strings.dart';
+import '../purchase/free_tier.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/pro_card.dart';
 
 enum ErrorKind { format, empty, tooBig, memory, cancelled, io, generic, freeLimit, busy }
 
@@ -65,7 +67,8 @@ class ErrorScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
-        child: Padding(
+        // Fills the page; scrolls when the text or the card needs more than that.
+        child: CustomScrollView(slivers: [SliverFillRemaining(hasScrollBody: false, child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
             const Spacer(),
@@ -81,6 +84,13 @@ class ErrorScreen extends StatelessWidget {
               const SizedBox(height: 16),
               InfoBanner(key: const Key('errorNotice'), kind: BannerKind.warn, text: notice!),
             ],
+            if (kind == ErrorKind.freeLimit)
+              ProCard(
+                titleKey: 'pro.card.large.title',
+                bodyKey: 'pro.card.limit.body',
+                reason: LimitHit(LimitKind.triangles, limit: limit ?? 0, value: faces ?? 0),
+                margin: const EdgeInsets.only(top: 20),
+              ),
             const Spacer(flex: 2),
             if (onPrimary != null)
               FilledButton(key: const Key('errorPrimary'), onPressed: () => onPrimary!(context), child: Text(primary)),
@@ -99,7 +109,7 @@ class ErrorScreen extends StatelessWidget {
               child: Text(secondary),
             ),
           ]),
-        ),
+        ))]),
       ),
     );
   }

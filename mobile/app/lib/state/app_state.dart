@@ -43,7 +43,7 @@ class AppState extends ChangeNotifier {
     final saved = _history.load();
     history = HistoryStore.matchFiles(saved, _outputs);
     if (!listEquals(history, saved)) _saveHistory();
-    this.purchase.addListener(notifyListeners);
+    this.purchase.addListener(_purchaseChanged);
   }
 
   final ConversionEngine engine;
@@ -197,6 +197,63 @@ class AppState extends ChangeNotifier {
   /// Free-tier face limit to enforce on the real mesh right now (null = none).
   int? get maxFacesNow => isPro ? null : limits.maxTriangles;
 
+  // ---- showing Pro (display only: the limits above decide what is allowed) ----
+  int _storeCalls = 0;
+  bool _purchaseUnfinished = false;
+  int _converting = 0;
+
+  /// Locked features carry a "Pro" tag: there is something to sell, and it is
+  /// certain that this user does not own it.
+  bool get showProTags =>
+      !limits.isNone &&
+      purchase.proForSale &&
+      !isPro &&
+      purchase.entitlementSettled &&
+      _storeCalls == 0 &&
+      !_purchaseUnfinished;
+
+  /// Pro cards may be shown: as [showProTags], but never during a conversion
+  /// (on iPad the home column stays visible beside it).
+  bool get showProCards => showProTags && _converting == 0;
+
+  /// Runs a purchase or restore; nothing is offered while the store is busy, nor
+  /// after it took a purchase that is not active yet ("no need to pay again").
+  Future<PurchaseResult> askStore(Future<PurchaseResult> Function() action) async {
+    _storeCalls++;
+    notifyListeners();
+    try {
+      final r = await action();
+      if (!isPro && const {PurchaseOutcome.pending, PurchaseOutcome.unverified, PurchaseOutcome.notActive}.contains(r.outcome)) {
+        _purchaseUnfinished = true;
+      }
+      return r;
+    } finally {
+      _storeCalls--;
+      notifyListeners();
+    }
+  }
+
+  /// Cards the user can close; closed ones stay closed.
+  static const closableProCards = ['home', 'near', 'done'];
+
+  bool proCardClosed(String id) => prefs.getBool('proCardClosed.$id') ?? false;
+
+  void closeProCard(String id) {
+    prefs.setBool('proCardClosed.$id', true);
+    notifyListeners();
+  }
+
+  void _purchaseChanged() {
+    if (isPro) {
+      // Owned now. After a refund the app starts over, with every card.
+      _purchaseUnfinished = false;
+      for (final id in closableProCards.where(proCardClosed)) {
+        prefs.remove('proCardClosed.$id');
+      }
+    }
+    notifyListeners();
+  }
+
   /// The request for converting [info] with [s] under the limits that apply right now.
   /// Run it with [convert]; its output path is the expected one, not yet reserved.
   ConvertRequest requestFor(MeshInfo info, ConvertSettings s) => ConvertRequest(
@@ -218,6 +275,8 @@ class AppState extends ChangeNotifier {
   Future<ConvertResult> convert(ConvertRequest request,
       {required void Function(ConvertProgress) onProgress, required CancelToken cancel}) async {
     Directory? work;
+    _converting++;
+    notifyListeners();
     try {
       work = (_inProgress..createSync(recursive: true)).createTempSync();
       final r = await engine.convert(request.withOutputPath(p.join(work.path, p.basename(request.outputPath))),
@@ -232,6 +291,8 @@ class AppState extends ChangeNotifier {
           failedStage: Stage.write);
     } finally {
       if (work != null) _deleteWork(work);
+      _converting--;
+      notifyListeners();
     }
   }
 
@@ -317,7 +378,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
-    purchase.removeListener(notifyListeners);
+    purchase.removeListener(_purchaseChanged);
     super.dispose();
   }
 }

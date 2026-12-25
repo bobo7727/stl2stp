@@ -1,6 +1,6 @@
 # 界面文案全表（自动生成，请勿手改）
 
-> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 352 个键（设计稿表 177 + App 专用 175）。
+> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 367 个键（设计稿表 177 + App 专用 190）。
 > “使用位置”是 `app/lib` 里以字符串字面量出现该键的文件；`preset.${p.name}`、`help.$id.title`、`converting.stage.${st.name}` 这类拼接键标为“动态键”。“—”表示没有直接引用：多数是设计稿为 iOS 原生分享面板等预留的文案，或通过 `${i + 1}` 之类表达式拼出的键（如 `onboarding.2.step1..3`）。
 
 改文案：设计稿表改 `design/ui/strings_*.json` 后运行 `app/tool/sync_strings.sh`；App 专用表改 `app/tool/app_strings.py` 后运行 `python3 tool/app_strings.py`；最后重新运行本脚本。详见 [recipes.md R2](recipes.md#r2-新增或修改一条界面文案)。
@@ -199,7 +199,7 @@
 | `batch.cancel.yes` | 停止 | Stop | screens/batch_screen.dart |
 | `batch.count` | {n} 个文件 | {n} files | screens/batch_screen.dart |
 | `batch.entry` | 选择多个文件 | Select multiple files | screens/home_screen.dart |
-| `batch.entry.pro` | Pro | Pro | screens/home_screen.dart |
+| `batch.entry.pro` | Pro | Pro | widgets/pro_card.dart |
 | `batch.faces` | {faces} 个面 | {faces} faces | screens/batch_screen.dart |
 | `batch.finish` | 完成 | Done | screens/batch_screen.dart |
 | `batch.format` | 格式 | Format | screens/batch_screen.dart |
@@ -276,6 +276,20 @@
 | `help.weld.title` | 合并重合顶点 | Weld near-coincident vertices | screens/help_screen.dart（动态键） |
 | `pro.buy` | 解锁 Pro — {price} | Unlock Pro — {price} | screens/paywall_screen.dart |
 | `pro.cancelled` | 已取消购买 | Purchase cancelled | screens/paywall_screen.dart |
+| `pro.card.action` | 看看 Pro 包含什么 | See what’s included | widgets/pro_card.dart |
+| `pro.card.batch.body` | 免费版一次转换一个文件。用 Pro 可以把这些文件一起转完。 | The free version converts one file at a time. With Pro, these all run in one go. | screens/batch_screen.dart |
+| `pro.card.body` | 还能导出 IGES，转换超过 {limit} 个面的大模型。 | Plus IGES export and models over {limit} faces. | screens/done_screen.dart, screens/home_screen.dart, screens/settings_screen.dart |
+| `pro.card.close` | 关闭，不再显示 | Close and don’t show again | widgets/pro_card.dart |
+| `pro.card.done.title` | 下次可以一次转换最多 {max} 个文件 | Next time, convert up to {max} files at once | screens/done_screen.dart |
+| `pro.card.iges.body` | IGES 导出属于 Pro。这个模型导出为 STEP 是免费的。 | IGES export is part of Pro. Exporting this model to STEP is free. | screens/preview_screen.dart |
+| `pro.card.iges.title` | 把这个模型导出为 IGES | Export this model as IGES | screens/preview_screen.dart |
+| `pro.card.large.title` | 转换这样的大模型 | Convert large models like this one | screens/error_screen.dart, screens/preview_screen.dart |
+| `pro.card.limit.body` | 用 Pro 转换，没有 {limit} 个面的限制。 | With Pro, the {limit}-face limit does not apply. | screens/error_screen.dart |
+| `pro.card.near.body` | 免费版最多转换 {limit} 个面，这个模型有 {faces} 个。更大的模型可以用 Pro 转换。 | It has {faces} faces and converts free. Above {limit} faces you need Pro. | screens/preview_screen.dart |
+| `pro.card.near.title` | 这个模型快到免费上限了 | This model is close to the free limit | screens/preview_screen.dart |
+| `pro.card.no_price` | 一次买断，不是订阅 | One-time purchase, not a subscription | widgets/pro_card.dart |
+| `pro.card.price` | {price}，一次买断，不是订阅 | {price} · One-time purchase, not a subscription | widgets/pro_card.dart |
+| `pro.card.title` | 一次转换最多 {max} 个文件 | Convert up to {max} files at once | screens/batch_screen.dart, screens/home_screen.dart, screens/settings_screen.dart |
 | `pro.failed` | 购买未完成：{msg} | Purchase did not complete: {msg} | screens/paywall_screen.dart |
 | `pro.feature.batch` | 一次转换多个文件 | Convert many files at once | screens/paywall_screen.dart（动态键） |
 | `pro.feature.iges` | 导出 IGES，可用于 SolidWorks、UG 等 | IGES export for SolidWorks, UG and more | screens/paywall_screen.dart（动态键） |
@@ -355,6 +369,7 @@
 | `x.open_path.hint` | /path/to/model.stl | /path/to/model.stl | screens/flow.dart |
 | `x.open_path.picker_failed` | 系统文件选择器不可用，请直接输入路径。 | The system file picker is unavailable. Type a path instead. | screens/flow.dart |
 | `x.open_path.title` | 输入 STL 文件路径 | Enter STL file path | screens/flow.dart |
+| `x.pro_name` | STL2STP Pro | STL2STP Pro | widgets/pro_card.dart |
 | `x.repaired` | 输入模型有瑕疵，已自动修复 | The input had defects and was repaired | screens/done_screen.dart |
 | `x.reset_purchase` | 重置购买状态（开发用） | Reset purchase (dev only) | screens/settings_screen.dart |
 | `x.sample` | 用示例模型试试 | Try a sample model | screens/home_screen.dart |

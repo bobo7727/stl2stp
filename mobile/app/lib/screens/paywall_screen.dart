@@ -95,7 +95,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     });
     PurchaseResult r;
     try {
-      r = await action();
+      r = await AppScope.read(context).askStore(action);
     } catch (e) {
       r = PurchaseResult(PurchaseOutcome.failed, '$e');
     }

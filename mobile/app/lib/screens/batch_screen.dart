@@ -12,6 +12,7 @@ import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/pro_card.dart';
 import 'flow.dart';
 import 'paywall_screen.dart';
 
@@ -161,6 +162,14 @@ class _BatchScreenState extends State<BatchScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('batch.title'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        // Not when this device can convert none of the files.
+        if (state.batchLimit() != null && (_reading || ready > 0))
+          ProCard(
+            titleKey: 'pro.card.title',
+            bodyKey: 'pro.card.batch.body',
+            reason: state.batchLimit(),
+            margin: const EdgeInsets.only(bottom: 16),
+          ),
         Text(s.t('batch.count', {'n': _inputs.length}),
             style: TextStyle(fontSize: 15, color: t.label2)),
         if (_truncated) ...[

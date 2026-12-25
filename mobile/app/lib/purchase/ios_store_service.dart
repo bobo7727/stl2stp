@@ -31,6 +31,9 @@ class IosStoreService extends PurchaseService implements TipService {
 
   /// StoreKit has answered at least once since launch.
   bool _confirmed = false;
+
+  /// The first `start` has ended, with an answer or an error.
+  bool _asked = false;
   Future<void>? _starting;
 
   /// One wait for StoreKit has run out since launch: nobody waits again.
@@ -55,6 +58,8 @@ class IosStoreService extends PurchaseService implements TipService {
   ProductInfo? get product => _pro;
   @override
   bool get proForSale => true;
+  @override
+  bool get entitlementSettled => _confirmed || _asked;
   @override
   bool get supported => true;
   @override
@@ -92,6 +97,9 @@ class IosStoreService extends PurchaseService implements TipService {
     } catch (_) {
       // Store trouble must never block conversion.
     }
+    if (_asked) return;
+    _asked = true;
+    notifyListeners();
   }
 
   @override
