@@ -3,56 +3,56 @@
     "name": "stl2stp: STL to STEP",
     "subtitle": "STL Viewer & 3D Mesh to CAD",
     "keywords": "converter,file,stp,iges,igs,model,solid,export,print,printing,engineering,mechanical,triangle,batch",
-    "promotionalText": "Turn STL meshes into STEP files on your iPhone or iPad. Preview the model in 3D, convert, then share or save. Your files are not uploaded automatically.",
+    "promotionalText": "View STL files in 3D for free, with no ads. Then convert to STEP on your iPhone or iPad and share or save it. Your models are processed on your device.",
     "description": "View STL files in 3D for free, as often as you like, with no ads.\nConvert ASCII or binary STL to STEP for CAD workflows, then save or share the result.\nModels are processed on your device. STEP and IGES files cannot be opened.\n\nFree: Convert one STL at a time to STEP with up to 50,000 triangles after optional mesh simplification.\n\nSTL2STP Pro is a one-time in-app purchase. It adds IGES export and batch conversion, and removes the free tier's 50,000-triangle limit. Larger conversions still depend on your device and the model.\n\nYou can also leave an optional tip to support development. A tip does not unlock features, credits, or extra conversion capacity.\n\nThe output follows the mesh facets. It does not reconstruct the original design history or parametric features.",
-    "whatsNew": "• If your device is set to a language other than Chinese, system screens such as the share sheet and file picker should now appear in English.\n• Converting works the same as before."
+    "whatsNew": "• Fixed the display language of some system screens."
   },
   "zh-Hans": {
     "name": "stl2stp：STL转STEP",
     "subtitle": "STL查看器，3D网格转CAD",
     "keywords": "三维,模型,文件,格式转换,转换器,stp,iges,igs,工程,机械零件,3D打印,实体,建模,批量,导出,模具,产品设计,三角面片,曲面,预览",
-    "promotionalText": "在 iPhone、iPad 上把 STL 网格转成 STEP 文件：3D 预览、转换、分享或存到“文件”。模型不会自动上传。",
+    "promotionalText": "免费 3D 查看 STL，没有广告。还能在 iPhone、iPad 上把 STL 转成 STEP，分享或存到“文件”。模型在本机处理。",
     "description": "免费 3D 查看 STL，不限次数，没有广告。\n把 ASCII 或二进制 STL 转成可用于 CAD 工作流的 STEP 文件，再保存或分享。\n模型在本机处理。不能打开 STEP/IGES 文件。\n\n免费版可逐个将 STL 转为 STEP，可选减面后，网格三角面数不超过 50,000。\n\nSTL2STP Pro 为一次性内购，可导出 IGES、批量转换，并解除免费版的 50,000 三角面限制。较大模型仍受设备和模型条件限制。\n\n你也可以自愿打赏支持开发。打赏不解锁功能，不提供点数，也不增加转换额度。\n\n输出保留网格分面，不会重建原始设计历史或参数化特征。",
-    "whatsNew": "• 手机语言不是简体中文时，分享、选择文件等系统界面现在应显示英文。\n• 转换用法和以前一样。"
+    "whatsNew": "• 修正了部分系统界面的语言显示。"
   },
   "de-DE": {
     "name": "stl2stp: STL zu STEP",
     "subtitle": "STL Viewer & 3D-Mesh zu CAD",
     "keywords": "konverter,umwandeln,netz,datei,modell,volumenkörper,export,3d-druck,konstruktion,stp,iges",
-    "promotionalText": "STL-Modelle auf iPhone oder iPad in STEP umwandeln: in 3D ansehen, konvertieren, teilen oder sichern. Deine Dateien werden nicht automatisch hochgeladen.",
+    "promotionalText": "STL-Dateien kostenlos in 3D ansehen, ohne Werbung. Auf iPhone oder iPad in STEP umwandeln, teilen oder sichern. Modelle werden auf deinem Gerät verarbeitet.",
     "description": "STL-Dateien kostenlos in 3D ansehen, so oft du willst und ohne Werbung.\nSTL (ASCII oder binär) in STEP für deinen CAD-Workflow umwandeln, dann sichern oder teilen.\nModelle werden auf deinem Gerät verarbeitet. STEP- und IGES-Dateien lassen sich nicht öffnen.\n\nDie Oberfläche der App ist auf Englisch und vereinfachtem Chinesisch verfügbar, nicht auf Deutsch.\n\nKostenlos: einzelne STL-Dateien in STEP umwandeln, mit bis zu 50.000 Dreiecken nach optionaler Netzvereinfachung.\n\nSTL2STP Pro ist ein einmaliger In-App-Kauf, kein Abo. Er ergänzt IGES-Export und Stapelumwandlung und hebt die Grenze von 50.000 Dreiecken auf. Wie groß ein Modell sein kann, hängt weiterhin von Gerät und Modell ab.\n\nOptional kannst du die Entwicklung mit einem Trinkgeld unterstützen. Es schaltet keine Funktionen, Guthaben oder zusätzliche Kapazität frei.\n\nDas Ergebnis folgt den Dreiecksflächen des Netzes. Konstruktionsverlauf und parametrische Features werden nicht wiederhergestellt.",
-    "whatsNew": "• Wenn dein Gerät nicht auf Chinesisch eingestellt ist, sollten Systemfenster wie Teilen und Dateiauswahl jetzt auf Englisch erscheinen.\n• Das Umwandeln funktioniert wie bisher."
+    "whatsNew": "• Die Anzeigesprache einiger Systemfenster wurde korrigiert."
   },
   "ja": {
     "name": "stl2stp：STLをSTEPに変換",
     "subtitle": "STLビューア＆3DメッシュをCADに",
     "keywords": "コンバータ,ファイル,モデル,ソリッド,CADデータ,3Dプリンター,3Dプリント,設計,機械,部品,製図,stp,iges,igs",
-    "promotionalText": "iPhone・iPadでSTLをSTEPに変換。3Dでプレビューしてから書き出し、共有や保存ができます。ファイルが自動でアップロードされることはありません。",
+    "promotionalText": "STLを無料で3D表示、広告なし。iPhone・iPadでSTEPに変換して、共有や保存もできます。モデルは端末内で処理されます。",
     "description": "STLファイルを無料で3D表示。回数制限なし、広告なし。\nASCII形式・バイナリ形式のSTLをCADで使えるSTEPに変換し、保存・共有できます。\nモデルは端末内で処理されます。STEPファイルやIGESファイルは開けません。\n\nアプリの画面表示は英語と簡体字中国語です（日本語には対応していません）。\n\n無料版：STLを1ファイルずつSTEPに変換できます。メッシュの簡略化（任意）後の三角形数が50,000以下のモデルが対象です。\n\nSTL2STP Proは買い切りのアプリ内課金で、サブスクリプションではありません。IGES書き出しと一括変換が使えるようになり、50,000三角形の上限がなくなります。扱える大きさは端末とモデルによって変わります。\n\n任意のチップで開発を支援することもできます。チップで機能、クレジット、変換の上限が増えることはありません。\n\n出力はメッシュの三角形の面をそのまま引き継ぎます。元の設計履歴やパラメトリックなフィーチャーは復元されません。",
-    "whatsNew": "• 端末の言語が中国語以外の場合、共有やファイル選択などのシステム画面が英語で表示されるようになる見込みです。\n• 変換の使い方はこれまでと同じです。"
+    "whatsNew": "• 一部のシステム画面の表示言語を修正しました。"
   },
   "fr-FR": {
     "name": "stl2stp : STL vers STEP",
     "subtitle": "Visionneuse STL, maillage CAO",
     "keywords": "convertisseur,convertir,fichier,3d,modèle,solide,export,impression,mécanique,pièce,stp,iges",
-    "promotionalText": "Convertissez vos STL en STEP sur iPhone ou iPad : aperçu 3D, conversion, puis partage ou enregistrement. Vos fichiers ne sont pas envoyés automatiquement.",
+    "promotionalText": "Affichez vos STL en 3D gratuitement, sans publicité. Convertissez-les en STEP sur iPhone ou iPad, puis partagez. Les modèles sont traités sur votre appareil.",
     "description": "Affichez vos fichiers STL en 3D gratuitement, sans limite de fois et sans publicité.\nConvertissez un STL ASCII ou binaire en STEP pour votre CAO, puis enregistrez ou partagez.\nLes modèles sont traités sur votre appareil. Les fichiers STEP et IGES ne peuvent pas être ouverts.\n\nL’interface de l’app est en anglais et en chinois simplifié, pas en français.\n\nGratuit : convertissez un STL à la fois en STEP, jusqu’à 50 000 triangles après simplification facultative du maillage.\n\nSTL2STP Pro est un achat intégré unique, sans abonnement. Il ajoute l’export IGES et la conversion par lots, et supprime la limite de 50 000 triangles de la version gratuite. La taille maximale dépend toujours de l’appareil et du modèle.\n\nVous pouvez aussi laisser un pourboire facultatif pour soutenir le développement. Il ne débloque ni fonctions, ni crédits, ni capacité supplémentaire.\n\nLe résultat suit les facettes du maillage. L’historique de conception et les fonctions paramétriques d’origine ne sont pas reconstruits.",
-    "whatsNew": "• Si votre appareil n’est pas en chinois, les écrans système comme le partage et le choix de fichiers devraient maintenant s’afficher en anglais.\n• La conversion fonctionne comme avant."
+    "whatsNew": "• Correction de la langue d’affichage de certains écrans système."
   },
   "es-MX": {
     "name": "stl2stp: STL a STEP",
     "subtitle": "Visor STL y malla 3D a CAD",
     "keywords": "convertidor,convertir,archivo,modelo,sólido,exportar,impresión,ingeniería,mecánica,pieza,stp,iges",
-    "promotionalText": "Convierte STL a STEP en tu iPhone o iPad: míralo en 3D, conviértelo y compártelo o guárdalo. Tus archivos no se suben automáticamente.",
+    "promotionalText": "Ve archivos STL en 3D gratis y sin anuncios. Conviértelos a STEP en tu iPhone o iPad y compártelos o guárdalos. Los modelos se procesan en tu dispositivo.",
     "description": "Ve archivos STL en 3D gratis, las veces que quieras y sin anuncios.\nConvierte un STL ASCII o binario a STEP para tu flujo CAD, y guárdalo o compártelo.\nLos modelos se procesan en tu dispositivo. No se pueden abrir archivos STEP ni IGES.\n\nLa interfaz de la app está en inglés y chino simplificado, no en español.\n\nGratis: convierte un STL a la vez a STEP, con hasta 50,000 triángulos después de la simplificación opcional de la malla.\n\nSTL2STP Pro es una compra única dentro de la app, no una suscripción. Agrega exportación IGES y conversión por lotes, y elimina el límite de 50,000 triángulos de la versión gratuita. El tamaño máximo sigue dependiendo de tu dispositivo y del modelo.\n\nTambién puedes dejar una propina opcional para apoyar el desarrollo. La propina no desbloquea funciones, créditos ni capacidad adicional.\n\nEl resultado conserva las caras triangulares de la malla. No reconstruye el historial de diseño ni las operaciones paramétricas originales.",
-    "whatsNew": "• Si tu dispositivo no está en chino, las pantallas del sistema, como compartir y elegir archivos, ahora deberían aparecer en inglés.\n• La conversión funciona igual que antes."
+    "whatsNew": "• Se corrigió el idioma de algunas pantallas del sistema."
   },
   "ko": {
     "name": "stl2stp: STL STEP 변환",
     "subtitle": "STL 뷰어, 3D 메쉬를 CAD로",
     "keywords": "변환기,파일,메시,모델,모델링,솔리드,내보내기,3D프린터,3D프린팅,설계,도면,기계,부품,stp,iges,igs",
-    "promotionalText": "iPhone과 iPad에서 STL을 STEP으로 변환하세요. 3D로 미리 보고, 변환한 뒤 공유하거나 저장합니다. 파일은 자동으로 업로드되지 않습니다.",
+    "promotionalText": "STL 파일을 광고 없이 무료로 3D로 보세요. iPhone과 iPad에서 STEP으로 변환해 공유하거나 저장합니다. 모델은 기기에서 처리됩니다.",
     "description": "STL 파일을 무료로 3D로 보세요. 횟수 제한도, 광고도 없습니다.\nASCII 또는 바이너리 STL을 CAD 작업용 STEP으로 변환한 뒤 저장하거나 공유하세요.\n모델은 기기에서 처리됩니다. STEP 파일과 IGES 파일은 열 수 없습니다.\n\n앱 화면은 영어와 중국어 간체로 제공되며, 한국어는 지원하지 않습니다.\n\n무료: STL을 한 번에 하나씩 STEP으로 변환합니다. 메쉬 단순화(선택) 후 삼각형 50,000개 이하까지 가능합니다.\n\nSTL2STP Pro는 한 번만 결제하는 앱 내 구입이며 구독이 아닙니다. IGES 내보내기와 일괄 변환이 추가되고 무료 버전의 삼각형 50,000개 제한이 없어집니다. 처리할 수 있는 크기는 기기와 모델에 따라 다릅니다.\n\n원하면 팁으로 개발을 후원할 수 있습니다. 팁으로 기능, 크레딧, 변환 한도가 늘어나지는 않습니다.\n\n결과물은 메쉬의 삼각형 면을 그대로 따릅니다. 원래의 설계 이력이나 파라메트릭 피처는 복원되지 않습니다.",
-    "whatsNew": "• 기기 언어가 중국어가 아니면 공유, 파일 선택 같은 시스템 화면이 이제 영어로 표시됩니다.\n• 변환 방법은 이전과 같습니다."
+    "whatsNew": "• 일부 시스템 화면의 표시 언어를 수정했습니다."
   }
 }
