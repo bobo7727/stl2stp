@@ -40,10 +40,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
-RELEASE_VERSION = "1.0.1"
-# 1.0.0 (103) is uploaded. App Store Connect is asked too; this holds even if
+RELEASE_VERSION = "1.0.2"
+# 1.0.1 (104) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
-UPLOADED_BUILD = 103
+UPLOADED_BUILD = 104
+LANGUAGES = ("en", "zh-Hans")
 ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS
 RUNNER_RELEASE_ID = "97C147071CF9000F007C117D"
@@ -321,6 +322,23 @@ def export_options(profile_name, team):
     }
 
 
+def localization_problems(info, folder):
+    """The App Store lists the languages of the .lproj folders, and iOS falls back
+    to the development region. `folder` is the built .app, or ios/Runner."""
+    problems = []
+    if info.get("CFBundleDevelopmentRegion") != "en":
+        problems.append("CFBundleDevelopmentRegion is %r, not 'en'" % info.get("CFBundleDevelopmentRegion"))
+    if sorted(info.get("CFBundleLocalizations", [])) != list(LANGUAGES):
+        problems.append("CFBundleLocalizations is %r, not %r" % (info.get("CFBundleLocalizations"), list(LANGUAGES)))
+    found = sorted(p.name[:-len(".lproj")] for p in Path(folder).glob("*.lproj") if p.name != "Base.lproj")
+    if found != list(LANGUAGES):
+        problems.append(".lproj folders are %r, not %r" % (found, list(LANGUAGES)))
+    missing = [l for l in found if not (Path(folder) / (l + ".lproj") / "InfoPlist.strings").is_file()]
+    if missing:
+        problems.append("InfoPlist.strings missing for %r" % missing)
+    return problems
+
+
 def verify_app(app, root=ROOT):
     info = plistlib.loads((Path(app) / "Info.plist").read_bytes())
     expected = {
@@ -334,6 +352,9 @@ def verify_app(app, root=ROOT):
     wrong = ["%s is %r, not %r" % (k, info.get(k), v) for k, v in expected.items() if info.get(k) != v]
     if wrong:
         raise CheckError("; ".join(wrong))
+    problems = localization_problems(info, app)
+    if problems:
+        raise CheckError("; ".join(problems))
     print("OK %s %s (%s)" % (BUNDLE_ID, RELEASE_VERSION, info["CFBundleVersion"]))
 
 

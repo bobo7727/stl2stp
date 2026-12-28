@@ -50,6 +50,7 @@ jobs:
           python3 tool/ios/test_store_screenshots.py
           python3 tool/ios/test_app_icons.py
           python3 tool/ios/test_release_signing.py
+          python3 tool/ios/test_localizations.py
           python3 ../tools/tests/test_occt_discovery.py
       - name: Install Flutter 3.38.7
         run: >-
