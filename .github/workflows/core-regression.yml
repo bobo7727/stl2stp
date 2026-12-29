@@ -20,6 +20,7 @@ jobs:
         run: |
           python3 tool/ios/test_app_icons.py
           python3 tool/ios/test_release_signing.py
+          python3 tool/ios/test_localizations.py
 
       - name: Install toolchain
         run: |

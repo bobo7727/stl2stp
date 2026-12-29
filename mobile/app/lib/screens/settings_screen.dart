@@ -15,7 +15,7 @@ import 'paywall_screen.dart';
 import 'support_screen.dart';
 
 /// Keep in sync with `version:` in pubspec.yaml.
-const appVersion = '1.0.1';
+const appVersion = '1.0.2';
 
 /// Settings (ui-spec §4.13).
 class SettingsScreen extends StatelessWidget {

@@ -32,6 +32,7 @@ workflows:
           python3 tool/ios/test_core_symbols.py
           python3 tool/ios/test_build_ios_core.py
           python3 tool/ios/test_check_ios_binary.py
+          python3 tool/ios/test_localizations.py
           python3 ../tools/tests/test_occt_discovery.py
       - name: Flutter packages, analysis and tests
         script: |
@@ -158,6 +159,7 @@ workflows:
           python3 tool/ios/test_core_symbols.py
           python3 tool/ios/test_build_ios_core.py
           python3 tool/ios/test_check_ios_binary.py
+          python3 tool/ios/test_localizations.py
           python3 tool/ios/test_app_icons.py
           python3 ../tools/tests/test_occt_discovery.py
       - name: Flutter packages, analysis and tests
@@ -229,6 +231,7 @@ workflows:
           python3 tool/ios/test_core_symbols.py
           python3 tool/ios/test_build_ios_core.py
           python3 tool/ios/test_check_ios_binary.py
+          python3 tool/ios/test_localizations.py
           python3 ../tools/tests/test_occt_discovery.py
           python3 ../core/tests/fixtures/gen_fixtures.py --check --large-dir "$CM_BUILD_DIR/mobile/build/regression-large"
       - name: Flutter packages
