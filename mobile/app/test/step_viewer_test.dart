@@ -681,6 +681,28 @@ void main() {
     }
   });
 
+  for (final language in ['en', 'zh']) {
+    testWidgets('home: the name stays on one line on a small screen with large text ($language)', (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final heights = <double>[];
+      for (final scale in [1.0, 2.35]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(Stl2StpApp(state: await makeState({'language': language})));
+        await tester.pumpAndSettle();
+        final title = tester.getRect(find.text(language == 'zh' ? 'STEP查看器' : 'STEP Viewer'));
+        expect(title.left, 16);
+        expect(title.right, lessThanOrEqualTo(359));
+        heights.add(title.height);
+      }
+      expect(heights[1], inInclusiveRange(heights[0] * 0.9, heights[0] * 2.4));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test('release builds have no test page unless asked for', () {
     final source = File('lib/step/step_test_info.dart').readAsStringSync();
     expect(source, contains("const stepTestInfoBuilt = !kReleaseMode || bool.fromEnvironment('STL2STP_TEST_INFO');"));

@@ -70,7 +70,7 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          Text(s.t('home.title'), style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: t.label)),
+          _Title(size: 34),
           Text(s.t('app.tagline'), style: TextStyle(fontSize: 15, color: t.label2)),
           const SizedBox(height: 16),
           if (!state.engine.isReal) ...[
@@ -168,6 +168,21 @@ class HomeScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// The name of the app, on one line: with large text it is made to fit rather
+/// than broken inside a word.
+class _Title extends StatelessWidget {
+  const _Title({required this.size});
+  final double size;
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(S.of(context).t('home.title'),
+            maxLines: 1,
+            style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: Tokens.of(context).label)),
+      );
 }
 
 /// Opens a STEP file to look at it: what the app is for first. Free, without limits.
@@ -396,7 +411,7 @@ class _SplitHome extends StatelessWidget {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-        Text(s.t('home.title'), style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: t.label)),
+        _Title(size: 30),
         Text(s.t('app.tagline'), style: TextStyle(fontSize: 14, color: t.label2)),
         const SizedBox(height: 16),
         if (!state.engine.isReal) ...[
