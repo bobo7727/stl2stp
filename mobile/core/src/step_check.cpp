@@ -34,6 +34,7 @@
 #include <StepGeom_Pcurve.hxx>
 #include <StepGeom_Polyline.hxx>
 #include <StepGeom_RectangularTrimmedSurface.hxx>
+#include <StepGeom_SeamCurve.hxx>
 #include <StepGeom_SphericalSurface.hxx>
 #include <StepGeom_SurfaceCurve.hxx>
 #include <StepGeom_SurfaceOfLinearExtrusion.hxx>
@@ -87,6 +88,8 @@ Handle<T> as(const Handle<Standard_Transient>& entity) { return occ::down_cast<T
 
 class Checker {
 public:
+    explicit Checker(const Handle<Interface_InterfaceModel>& model) : model_(model) {}
+
     // Unknown classes are fine: OCCT skips what it does not know. Null never is.
     bool good(const Handle<Standard_Transient>& entity) {
         if (entity.IsNull()) { return false; }
@@ -95,7 +98,9 @@ public:
         if (depth_ > 100) { return false; } // an entity that contains itself
         known_[entity.get()] = false;
         ++depth_;
-        const bool result = inspect(entity);
+        // An entity that could not be read completely has fields that were never set.
+        const int number = model_->Number(entity);
+        const bool result = !(number > 0 && model_->IsErrorEntity(number)) && inspect(entity);
         --depth_;
         known_[entity.get()] = result;
         return result;
@@ -116,7 +121,7 @@ private:
         return std::abs(values[0]) < 1e9 && std::abs(values[1]) < 1e9 && std::abs(values[2]) < 1e9;
     }
 
-    static bool radius(double value) { return value > 0 && value < 1e9; }
+    static bool radius(double value) { return value > 1e-9 && value < 1e9; }
 
     // A weight of almost zero puts a corner almost at infinity.
     static bool weight(double value) { return value > 1e-9 && value < 1e9; }
@@ -196,7 +201,12 @@ private:
                    !as<StepGeom_Curve>(definition->ItemsValue(1)).IsNull();
         }
         if (const auto on_surface = as<StepGeom_SurfaceCurve>(value)) {
-            if (!good(on_surface->Curve3d()) || on_surface->AssociatedGeometry().IsNull()) { return false; }
+            // OCCT reads the first one, or both of a seam, without looking at the count.
+            const int needed = value->IsKind(STANDARD_TYPE(StepGeom_SeamCurve)) ? 2 : 1;
+            if (!good(on_surface->Curve3d()) || on_surface->AssociatedGeometry().IsNull() ||
+                on_surface->NbAssociatedGeometry() < needed) {
+                return false;
+            }
             for (int i = 1; i <= on_surface->NbAssociatedGeometry(); ++i) {
                 if (!good(on_surface->AssociatedGeometryValue(i).Value())) { return false; }
             }
@@ -266,11 +276,14 @@ private:
             return point->NbCoordinates() >= 2 && point->NbCoordinates() <= 3 && sane(point->Coordinates());
         }
         if (const auto direction = as<StepGeom_Direction>(entity)) {
-            return direction->NbDirectionRatios() >= 2 && direction->NbDirectionRatios() <= 3 &&
-                   sane(direction->DirectionRatios());
+            // Without a length it becomes "not a number", and OCCT then searches for a point for ever.
+            const auto ratios = direction->DirectionRatios();
+            const int count = direction->NbDirectionRatios();
+            return count >= 2 && count <= 3 && sane(ratios) &&
+                   std::hypot(ratios[0], ratios[1], count == 3 ? ratios[2] : 0.0) > 1e-12;
         }
         if (const auto vector = as<StepGeom_Vector>(entity)) {
-            return good(vector->Orientation()) && std::abs(vector->Magnitude()) < 1e9;
+            return good(vector->Orientation()) && std::abs(vector->Magnitude()) > 1e-12 && std::abs(vector->Magnitude()) < 1e9;
         }
         if (const auto value = as<StepGeom_Placement>(entity)) { return placement(value); }
         if (const auto value = as<StepGeom_Curve>(entity)) { return curve(value); }
@@ -295,6 +308,7 @@ private:
         return true;
     }
 
+    const Handle<Interface_InterfaceModel>& model_;
     std::unordered_map<const Standard_Transient*, bool> known_;
     int depth_ = 0;
 };
@@ -329,7 +343,7 @@ bool good_style(const Handle<StepVisual_StyledItem>& item) {
 CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
     CheckResult result;
     const auto step = as<StepData_StepModel>(model);
-    Checker checker;
+    Checker checker(model);
     const auto broken = [&](const Handle<Standard_Transient>& entity) {
         if (!result.structure.empty()) { return; }
         result.structure = "#" + std::to_string(step.IsNull() ? 0 : step->IdentLabel(entity)) + " " + entity->DynamicType()->Name();
@@ -400,7 +414,10 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
             }
             if (!complete) { broken(entity); }
         } else if (const auto style = as<StepVisual_StyledItem>(entity)) {
-            if (!good_style(style)) { result.colors_damaged = true; }
+            if (!good_style(style)) { // real files have such styles too: lose this one, keep the others
+                style->SetStyles(new NCollection_HArray1<Handle<StepVisual_PresentationStyleAssignment>>());
+                result.styles_dropped = true;
+            }
         } else if (const auto hidden = as<StepVisual_Invisibility>(entity)) {
             if (hidden->InvisibleItems().IsNull()) { result.colors_damaged = true; } // read together with the colours
         }

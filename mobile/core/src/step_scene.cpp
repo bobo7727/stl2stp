@@ -843,7 +843,7 @@ void remove_damage(STEPCAFControl_Reader& reader, Scene& scene) {
     if (!result.structure.empty()) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged at " + result.structure); }
     if (result.colors_damaged) { reader.SetColorMode(false); }
     const std::lock_guard<std::mutex> lock(scene.mutex);
-    scene.info.colors_missing = result.colors_damaged ? 1 : 0;
+    scene.info.colors_missing = result.colors_damaged || result.styles_dropped ? 1 : 0;
     scene.info.has_annotations = result.annotations ? 1 : 0;
     scene.info.faces = result.faces;
     scene.info.faces_missing = result.dropped_faces;
@@ -993,7 +993,7 @@ stl2stp_status Scene::load(const std::string& path, const Options& options) noex
             add(info.faces_missing, " faces");
             add(info.parts_failed, " parts");
             add(info.external_files_missing, " external files");
-            if (info.colors_missing) { message += message.empty() ? "Not displayed: colours" : ", colours"; }
+            if (info.colors_missing) { message += message.empty() ? "Not displayed: some colours" : ", some colours"; }
         } catch (...) {}
         if (!message.empty()) { status = STL2STP_WARNING_PARTIAL; }
     }

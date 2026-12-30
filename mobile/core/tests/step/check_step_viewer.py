@@ -221,7 +221,7 @@ def check_damage(run, out):
         if name == "one_bad_face":
             run.expect(r.get("faces") == 10 and r.get("faces_missing") == 1, "one of 10 faces is missing")
         if name == "bad_color":
-            run.expect(r.get("colors_missing") == 1 and r.get("parts_ready") == 5, "shapes without colours")
+            run.expect(r.get("colors_missing") == 1 and r.get("parts_ready") == 5 and len(r["colors"]) == 2, "one colour lost, two kept")
     r = run.load(out / "curves_only.step")
     run.expect(r["status"] == "empty", "curves only -> " + r["message"])
     r = run.load(out / "missing.step")
@@ -289,17 +289,16 @@ def measure_public(run, folder, out, cli):
     print("\n".join(rows))
 
 
-def break_references(run, base, out):
-    """Every reference of a small assembly, one at a time, points to nothing."""
+def break_one_by_one(run, base, out, what, pattern, new):
+    """Changes every match in a small assembly, one at a time: finds what random damage misses."""
     data = base.read_bytes()
-    folder = out / "references"
+    folder = out / "one_by_one"
     folder.mkdir(exist_ok=True)
-    found = list(re.finditer(rb"(?<=[(, ])#[0-9]+", data[data.index(b"DATA;"):]))
-    start = data.index(b"DATA;")
+    found = list(re.compile(pattern).finditer(data, data.index(b"DATA;")))
 
     def attempt(i):
-        path = folder / ("%d.step" % i)
-        path.write_bytes(data[:start + found[i].start()] + b"$" + data[start + found[i].end():])
+        path = folder / ("%s_%d.step" % (what.split()[0], i))
+        path.write_bytes(data[:found[i].start()] + new + data[found[i].end():])
         status = run.load(path, "--threads", 1, timeout=30)["status"]
         if status not in BAD:
             path.unlink()
@@ -307,7 +306,7 @@ def break_references(run, base, out):
 
     with concurrent.futures.ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         bad = [r for r in pool.map(attempt, range(len(found))) if r[1] in BAD]
-    run.expect(not bad, "each of %d references missing: %s" % (len(found), bad or "no crash"))
+    run.expect(len(found) > 100 and not bad, "each of %d %s: %s" % (len(found), what, bad or "no crash"))
 
 
 def main():
@@ -335,7 +334,10 @@ def main():
     if arguments.public:
         bases = [arguments.public / n / (n + ".step") for n in ("as1_ap214", "nist_ftc06_ap203", "cadquery_colors")]
     if not arguments.only_mutations:
-        break_references(run, out / "assembly_ap214.step", out)
+        small = out / "assembly_ap214.step"
+        break_one_by_one(run, small, out, "references missing", rb"(?<=[(, ])#[0-9]+", b"$")
+        break_one_by_one(run, small, out, "lists empty", rb"(?<=[,( ])\(\s*[^()\s][^()]*\)", b"()")
+        break_one_by_one(run, small, out, "numbers zero", rb"(?<=[(, ])-?[0-9][0-9.]*(E[-+]?[0-9]+)?(?=[,)])", b"0.")
     mutate_all(run, bases, out, arguments.mutations, arguments.first_seed)
     print("\n%d problem(s)" % len(run.problems))
     return 1 if run.problems else 0

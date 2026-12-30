@@ -14,6 +14,7 @@ struct CheckResult {
     std::uint64_t faces = 0;          // CAD faces in the file
     std::uint64_t dropped_faces = 0;  // taken out of their body because their data is damaged
     bool annotations = false;         // dimensions, tolerances or notes
+    bool styles_dropped = false;      // some colours are damaged and were taken out
     bool colors_damaged = false;      // reading colours would not be safe
     std::string structure;            // not empty: damage that cannot be worked around
 };

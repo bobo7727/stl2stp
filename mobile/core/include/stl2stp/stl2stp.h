@@ -191,7 +191,7 @@ typedef struct stl2stp_scene_info {
     uint64_t faces_missing;    /* damaged or impossible to mesh; repeated parts count once */
     uint64_t triangles;        /* in memory, repeated parts count once */
     uint64_t triangles_displayed;    /* repeated parts count every time */
-    int32_t colors_missing;    /* 1 = colours in the file are damaged and were not read */
+    int32_t colors_missing;    /* 1 = some or all colours in the file are damaged and were not read */
     int32_t has_annotations;   /* 1 = the file has dimensions, tolerances or notes; they are not shown */
     int32_t has_curved_faces;  /* 1 = drawn with flat triangles, so the size below is approximate */
     int32_t has_bounds;
