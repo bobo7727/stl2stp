@@ -17,8 +17,11 @@ import 'step_scene.dart';
 /// tap selects a part. Gestures and camera are the same everywhere; only the
 /// drawing below differs (SceneKit on iOS, [SoftwareCanvas] elsewhere).
 class StepCanvas extends StatefulWidget {
-  const StepCanvas({super.key, required this.controller});
+  const StepCanvas({super.key, required this.controller, this.covered});
   final StepController controller;
+
+  /// Height at the top that something else covers, asked after every layout.
+  final double Function()? covered;
 
   @override
   State<StepCanvas> createState() => _StepCanvasState();
@@ -58,12 +61,9 @@ class _StepCanvasState extends State<StepCanvas> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final size = box.biggest;
-      // The size card: two lines, three with large text.
-      final scale = MediaQuery.textScalerOf(context).scale(1);
-      final covered = scale > 1.15 ? 40 + 62 * scale : 84.0;
       // Not during build: the camera notifies its listeners.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _c.setViewport(size, covered: covered);
+        if (mounted) _c.setViewport(size, covered: widget.covered?.call() ?? 0);
       });
       return Listener(
         onPointerSignal: (e) {
@@ -183,6 +183,7 @@ class SceneKitCanvasState extends State<SceneKitCanvas> {
         'bottom': t.viewerBottom.toARGB32(),
         'accent': t.accent.toARGB32(),
         'line': t.modelEdge.toARGB32(),
+        'fade': t.viewerFade.toARGB32(),
       }));
     }
     final added = [for (final n in _c.parts) if (!_sent.contains(n.index) && _c.meshOf(n.index) != null) n];
@@ -195,8 +196,8 @@ class SceneKitCanvasState extends State<SceneKitCanvas> {
     _sendCamera();
   }
 
-  /// 0 = normal, 1 = selected, 2 = hidden
-  int _stateOf(int part) => !_c.isVisible(part) ? 2 : (_c.isMarked(part) ? 1 : 0);
+  /// 0 = normal, 1 = selected, 2 = hidden, 3 = faded because another one is selected
+  int _stateOf(int part) => !_c.isVisible(part) ? 2 : (_c.isMarked(part) ? 1 : (_c.isFaded(part) ? 3 : 0));
 
   Future<void> _add(List<StepNode> parts) async {
     final scene = _c.scene;

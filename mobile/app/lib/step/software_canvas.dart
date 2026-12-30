@@ -110,7 +110,7 @@ Uint32List renderStep(StepController c, Tokens t, int w, int h) {
     final m = part.transform, idx = mesh.indices;
     for (final range in mesh.ranges) {
       var color = Color(range.color ?? part.color);
-      if (c.isMarked(part.index)) color = Color.lerp(color, t.accent, 0.75)!;
+      if (c.isFaded(part.index)) color = Color.lerp(color, t.viewerFade, 0.72)!;
       for (var i = range.firstIndex; i < range.firstIndex + range.indexCount; i += 3) {
         final a = idx[i], b = idx[i + 1], e = idx[i + 2];
         final n = mesh.normals;
@@ -123,13 +123,18 @@ Uint32List renderStep(StepController c, Tokens t, int w, int h) {
         _triangle(pixels, depth, w, h, sx[a], sy[a], sz[a], sx[b], sy[b], sz[b], sx[e], sy[e], sz[e], argb);
       }
     }
-    if (!c.edges) continue;
+    if (!c.edges && !c.isMarked(part.index)) continue;
     final edges = mesh.edges, ends = edges.length ~/ 3;
     final ex = Float32List(ends), ey = Float32List(ends), ez = Float32List(ends);
     for (var i = 0; i < ends; i++) {
       project(edges, i, ex, ey, ez);
     }
-    final line = t.modelEdge.toARGB32();
+    final line = (c.isMarked(part.index)
+            ? t.accent
+            : c.isFaded(part.index)
+                ? Color.lerp(t.modelEdge, t.viewerFade, 0.72)!
+                : t.modelEdge)
+        .toARGB32();
     for (var i = 0; i + 1 < ends; i += 2) {
       final steps = math.max((ex[i + 1] - ex[i]).abs(), (ey[i + 1] - ey[i]).abs()).ceil();
       if (steps > 4 * (w + h)) continue;

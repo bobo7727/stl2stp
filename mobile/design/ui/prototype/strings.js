@@ -2,7 +2,7 @@
 window.STRINGS = {
  "zh": {
   "app.name": "STL2STP",
-  "app.tagline": "把 STL 网格转成 STEP / IGES",
+  "app.tagline": "把 STL 转成 STEP / IGES，也能看 STEP 模型",
   "common.cancel": "取消",
   "common.done": "完成",
   "common.ok": "好",
@@ -201,7 +201,7 @@ window.STRINGS = {
  },
  "en": {
   "app.name": "STL2STP",
-  "app.tagline": "Convert STL meshes to STEP or IGES",
+  "app.tagline": "Convert STL to STEP or IGES, and view STEP models",
   "common.cancel": "Cancel",
   "common.done": "Done",
   "common.ok": "OK",

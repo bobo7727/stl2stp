@@ -36,6 +36,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
     let body: SCNNode
     let edges: SCNNode?
     let colors: [UInt32]
+    let lines: SCNGeometry?
   }
 
   private let sceneView: SCNView
@@ -49,7 +50,12 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
   private var parts: [Int: Part] = [:]
   private var materials: [UInt64: SCNMaterial] = [:]
   private let edgeMaterial = SCNMaterial()
-  private var accent: UInt32 = 0xFF00_7AFF
+  /// Edges of the selected part; always shown, also when edges are switched off.
+  private let markedEdgeMaterial = SCNMaterial()
+  private let markedEdges = SCNNode()
+  private var marked: Int?
+  private var line: UInt32 = 0xFF00_0000
+  private var fade: UInt32 = 0xFFFF_FFFF
 
   // Written by SceneKit's render thread.
   private let statsLock = NSLock()
@@ -86,9 +92,10 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
     key.light?.intensity = 780
     key.eulerAngles = SCNVector3(-0.5, -0.35, 0) // from the upper left, moving with the eye
     cameraNode.addChildNode(key)
-    for node in [bodies, edges, cameraNode, ambient] { scene.rootNode.addChildNode(node) }
+    for node in [bodies, edges, markedEdges, cameraNode, ambient] { scene.rootNode.addChildNode(node) }
     sceneView.pointOfView = cameraNode
     edgeMaterial.lightingModel = .constant
+    markedEdgeMaterial.lightingModel = .constant
 
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else {
@@ -122,6 +129,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
       }
       parts.removeAll()
       meshes.removeAll()
+      mark(nil)
     case "add":
       for case let part as [String: Any] in call.arguments as? [Any] ?? [] { add(part) }
     case "states":
@@ -129,6 +137,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
       for i in stride(from: 0, to: states.count - 1, by: 2) {
         show(Int(states[i]), state: Int(states[i + 1]))
       }
+      colorEdges()
     case "style":
       if let style = call.arguments as? [String: Any] { apply(style) }
     case "camera":
@@ -162,7 +171,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
     let geometry = SCNGeometry(sources: mesh.sources, elements: mesh.elements)
     geometry.boundingBox = mesh.bounds
     let colors = stride(from: 2, to: ranges.count, by: 3).map { UInt32(truncatingIfNeeded: ranges[$0]) }
-    geometry.materials = colors.map { material($0, selected: false) }
+    geometry.materials = colors.map { material($0, faded: false) }
 
     let transform = simd_float4x4(rows: [
       simd_float4(m[0], m[1], m[2], m[3]),
@@ -180,7 +189,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
       edges.addChildNode(node)
       lines = node
     }
-    parts[id] = Part(body: body, edges: lines, colors: colors)
+    parts[id] = Part(body: body, edges: lines, colors: colors, lines: mesh.edges)
   }
 
   private func buffer(_ address: Any?, bytes: Int) -> MTLBuffer? {
@@ -253,25 +262,57 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
     return out
   }
 
-  private func material(_ argb: UInt32, selected: Bool) -> SCNMaterial {
-    let key = UInt64(argb) << 1 | (selected ? 1 : 0)
+  private func material(_ argb: UInt32, faded: Bool) -> SCNMaterial {
+    let key = UInt64(argb) << 1 | (faded ? 1 : 0)
     if let known = materials[key] { return known }
     let made = SCNMaterial()
     made.lightingModel = .lambert
     made.isDoubleSided = true // open surfaces have no inside
-    made.diffuse.contents = color(selected ? mix(argb, accent, 0.75) : argb)
+    made.diffuse.contents = color(faded ? mix(argb, fade, Self.fadeShare) : argb)
     let alpha = CGFloat(argb >> 24) / 255
-    if alpha < 1 && !selected { made.transparency = max(alpha, 0.15) }
+    if alpha < 1 { made.transparency = max(alpha, 0.15) }
     materials[key] = made
     return made
   }
 
-  /// 0 = normal, 1 = selected, 2 = hidden
+  /// Faded parts stay opaque: nothing has to be sorted or blended for them.
+  private static let fadeShare = 0.72
+
+  /// 0 = normal, 1 = selected, 2 = hidden, 3 = faded because another one is selected
   private func show(_ id: Int, state: Int) {
     guard let part = parts[id] else { return }
     part.body.isHidden = state == 2
     part.edges?.isHidden = state == 2
-    part.body.geometry?.materials = part.colors.map { material($0, selected: state == 1) }
+    part.body.geometry?.materials = part.colors.map { material($0, faded: state == 3) }
+    if state == 1 {
+      mark(id)
+    } else if marked == id {
+      mark(nil)
+    }
+  }
+
+  /// A copy of the part's edges in the accent colour, sharing its buffers.
+  private func mark(_ id: Int?) {
+    marked = id
+    markedEdges.geometry = nil
+    guard let id = id, let part = parts[id], let copy = part.lines?.copy() as? SCNGeometry else { return }
+    copy.materials = [markedEdgeMaterial]
+    markedEdges.geometry = copy
+    markedTransform = part.body.simdTransform
+    placeMarkedEdges()
+  }
+
+  private var markedTransform = matrix_identity_float4x4
+
+  private func placeMarkedEdges() {
+    var transform = markedTransform
+    // A little nearer than the other edges, which run along the same lines.
+    transform.columns.3 += simd_float4(edges.simdPosition * 1.5, 0)
+    markedEdges.simdTransform = transform
+  }
+
+  private func colorEdges() {
+    edgeMaterial.diffuse.contents = color(marked != nil ? mix(line, fade, Self.fadeShare) : line)
   }
 
   // MARK: Look
@@ -279,10 +320,12 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
   private func apply(_ style: [String: Any]) {
     func argb(_ key: String) -> UInt32 { UInt32(truncatingIfNeeded: style[key] as? Int ?? 0) }
     edges.isHidden = !(style["edges"] as? Bool ?? true)
-    edgeMaterial.diffuse.contents = color(argb("line"))
-    accent = argb("accent")
+    line = argb("line")
+    fade = argb("fade")
+    colorEdges()
+    markedEdgeMaterial.diffuse.contents = color(argb("accent"))
     for (key, material) in materials where key & 1 == 1 {
-      material.diffuse.contents = color(mix(UInt32(truncatingIfNeeded: key >> 1), accent, 0.75))
+      material.diffuse.contents = color(mix(UInt32(truncatingIfNeeded: key >> 1), fade, Self.fadeShare))
     }
     let size = CGSize(width: 4, height: 256)
     let colors = [color(argb("top")).cgColor, color(argb("bottom")).cgColor] as CFArray
@@ -311,6 +354,7 @@ final class StepView: NSObject, FlutterPlatformView, SCNSceneRendererDelegate {
     // Towards the eye: with a parallel projection the lines stay where they are,
     // but win against the faces they belong to.
     edges.simdPosition = back * f[13] * 0.002
+    placeMarkedEdges()
     SCNTransaction.commit()
   }
 

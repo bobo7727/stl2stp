@@ -18,6 +18,7 @@ import 'package:stl2stp_app/step/opening_marker.dart';
 import 'package:stl2stp_app/step/step_controller.dart';
 import 'package:stl2stp_app/step/step_scene.dart';
 import 'package:stl2stp_app/step/step_screen.dart';
+import 'package:stl2stp_app/step/step_toolbar.dart';
 
 /// A box from the origin, 12 triangles.
 StepMesh box(double x, double y, double z) {
@@ -471,6 +472,46 @@ void main() {
       expect(c.selected, isNull);
       expect(textOf(tester, 'stepSize'), '90 × 20 × 30 mm');
     });
+
+    testWidgets('the selected part keeps its colour, the others fade', (tester) async {
+      await open(tester, [FakeScene()..finish()]);
+      await poll(tester);
+      final c = controller(tester);
+      List<int> where(bool Function(int) test) => [for (final n in c.parts) if (test(n.index)) n.index];
+      expect([where(c.isMarked), where(c.isFaded)], [[], []]);
+      c.select(2);
+      expect([where(c.isMarked), where(c.isFaded)], [[2], [1, 3]]);
+      c.isolate(2);
+      expect([where(c.isMarked), where(c.isFaded)], [[], []], reason: 'alone it needs no mark');
+      c.showAll();
+      expect([where(c.isMarked), where(c.isFaded)], [[2], [1, 3]]);
+      c.toggleHidden(2);
+      expect([where(c.isMarked), where(c.isFaded)], [[], []], reason: 'nothing to look at');
+      await tester.pump();
+    });
+
+    for (final (name, size, text, list) in [
+      ('iPhone', const Size(390, 844), 1.0, false),
+      ('small iPhone, largest text', const Size(320, 568), 3.1, false),
+      ('small iPhone, largest text, part list open', const Size(320, 568), 3.1, true),
+    ]) {
+      testWidgets('the size does not cover the model: $name', (tester) async {
+        await open(tester, [FakeScene()..finish()], size: size, text: text);
+        await poll(tester);
+        if (list) {
+          await tester.tap(key('stepParts'));
+          await poll(tester);
+        }
+        final c = controller(tester);
+        final canvas = tester.getRect(key('stepCanvas'));
+        final card = tester.getRect(find.byType(StepSizeCard));
+        for (final corner in c.visibleBounds!.corners) {
+          final at = c.camera.value.project(corner, canvas.size) + canvas.topLeft;
+          expect(at.dy, inInclusiveRange(card.bottom, canvas.bottom));
+          expect(at.dx, inInclusiveRange(canvas.left, canvas.right));
+        }
+      });
+    }
 
     testWidgets('only this, hide, show all', (tester) async {
       final c = await ready(tester);

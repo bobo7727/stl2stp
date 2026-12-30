@@ -1,6 +1,6 @@
 {
   "app.name": "STL2STP",
-  "app.tagline": "Convert STL meshes to STEP or IGES",
+  "app.tagline": "Convert STL to STEP or IGES, and view STEP models",
   "common.cancel": "Cancel",
   "common.done": "Done",
   "common.ok": "OK",

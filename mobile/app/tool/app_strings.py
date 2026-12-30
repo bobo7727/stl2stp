@@ -272,7 +272,7 @@ S = {
  'error.busy.body': ('上一次转换占用的内存还没有释放，这次转换没有开始。请稍等再试；如果一直这样，请关闭 App 后重新打开。', 'Its memory has not been released yet, so this conversion did not start. Wait a moment and try again. If this keeps happening, close the app and open it again.'),
  'error.free_limit.action': ('返回设置', 'Back to Settings'),
  # ---- batch ----
- 'batch.entry': ('选择多个文件', 'Select multiple files'),
+ 'batch.entry': ('选择多个 STL 文件', 'Select multiple STL files'),
  'batch.entry.pro': ('Pro', 'Pro'),
  'batch.title': ('批量转换', 'Batch conversion'),
  'batch.count': ('{n} 个文件', '{n} files'),

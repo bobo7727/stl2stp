@@ -29,6 +29,9 @@ class Tokens extends ThemeExtension<Tokens> {
   final Color accent, success, warning, danger, bg, surface, surface2, fill, label, label2, label3, separator;
   final Color warnBg, warnFg, infoBg, infoFg, viewerTop, viewerBottom, mesh, modelEdge;
 
+  /// What parts fade towards while another one is selected.
+  Color get viewerFade => Color.lerp(viewerTop, viewerBottom, 0.5)!;
+
   static const light = Tokens(
     accent: Color(0xFF007AFF),
     success: Color(0xFF34C759),

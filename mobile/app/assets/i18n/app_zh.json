@@ -234,7 +234,7 @@
  "error.busy.title": "上一次转换还在收尾",
  "error.busy.body": "上一次转换占用的内存还没有释放，这次转换没有开始。请稍等再试；如果一直这样，请关闭 App 后重新打开。",
  "error.free_limit.action": "返回设置",
- "batch.entry": "选择多个文件",
+ "batch.entry": "选择多个 STL 文件",
  "batch.entry.pro": "Pro",
  "batch.title": "批量转换",
  "batch.count": "{n} 个文件",

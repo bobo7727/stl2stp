@@ -216,8 +216,10 @@ class StepController extends ChangeNotifier {
 
   bool isVisible(int part) => _isolated != null ? part == _isolated : !_hidden.contains(part);
 
-  /// Drawn in the selection colour. Alone on the screen, a part keeps its own.
-  bool isMarked(int part) => part == _selected && part != _isolated;
+  /// Selected among other parts: keeps its colours and gets bright edges, while
+  /// the others fade. Alone on the screen, a part needs no mark.
+  bool isMarked(int part) => part == _selected && part != _isolated && isVisible(part);
+  bool isFaded(int part) => part != _selected && _selected != null && isMarked(_selected!);
   int get visibleParts => parts.where((n) => isVisible(n.index)).length;
   bool get allVisible => _isolated == null && _hidden.isEmpty;
 
@@ -276,11 +278,13 @@ class StepController extends ChangeNotifier {
   void Function(OrbitCamera)? animate;
 
   void setViewport(Size size, {double covered = 0}) {
-    covered = math.min(covered, size.height * 0.35); // the model needs its place on a low screen
+    covered = math.min(covered, size.height * 0.65); // the model needs its place on a low screen
     if (size.isEmpty || size == viewport && covered == _covered) return;
+    final resized = size != viewport;
     viewport = size;
     _covered = covered;
-    if (!userMoved) _fitNow();
+    // A longer text for the selected part does not move the model away under the finger.
+    if (!userMoved && (resized || _selected == null)) _fitNow();
   }
 
   Bounds? get _wholeBounds {

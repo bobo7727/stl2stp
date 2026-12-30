@@ -9,7 +9,7 @@ ROOT = os.path.dirname(HERE)
 S = [
 # key, zh, en
 ("app.name", "STL2STP", "STL2STP"),
-("app.tagline", "把 STL 网格转成 STEP / IGES", "Convert STL meshes to STEP or IGES"),
+("app.tagline", "把 STL 转成 STEP / IGES，也能看 STEP 模型", "Convert STL to STEP or IGES, and view STEP models"),
 ("common.cancel", "取消", "Cancel"),
 ("common.done", "完成", "Done"),
 ("common.ok", "好", "OK"),

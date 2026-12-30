@@ -657,7 +657,7 @@ void main() {
     await show(tester, st);
     for (final text in [
       'Import STL File',
-      'Select multiple files',
+      'Select multiple STL files',
       'History',
       'part.step',
       'Settings',

@@ -71,6 +71,13 @@ class StepScreenState extends State<StepScreen> {
   /// Keeps the drawing alive when the layout around it changes.
   final _canvasKey = GlobalKey();
 
+  /// The model is fitted below this card, however many lines the text needs.
+  final _sizeKey = GlobalKey();
+  double _coveredBySize() {
+    final box = _sizeKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize && box.size.height > 0 ? 12 + box.size.height + 8 : 0;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -185,7 +192,7 @@ class StepScreenState extends State<StepScreen> {
             image: true,
             container: true,
             label: s.t(controller.parts.length > 1 ? 'step.canvas' : 'step.canvas.one', {'name': name}),
-            child: StepCanvas(key: _canvasKey, controller: controller),
+            child: StepCanvas(key: _canvasKey, controller: controller, covered: _coveredBySize),
           ),
         ),
         Positioned(
@@ -197,7 +204,11 @@ class StepScreenState extends State<StepScreen> {
             constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                StepSizeCard(controller: controller),
+                // Little room (large text with the part list open): the card gives way.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: box.maxHeight < 260 ? 1 : 1.4,
+                  child: KeyedSubtree(key: _sizeKey, child: StepSizeCard(controller: controller)),
+                ),
                 if (loading) ...[const SizedBox(height: 8), _LoadingStrip(controller: controller)],
                 if (controller.unitUnknown) ...[
                   const SizedBox(height: 8),

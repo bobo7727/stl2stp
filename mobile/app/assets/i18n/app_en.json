@@ -234,7 +234,7 @@
  "error.busy.title": "The last conversion is still cleaning up",
  "error.busy.body": "Its memory has not been released yet, so this conversion did not start. Wait a moment and try again. If this keeps happening, close the app and open it again.",
  "error.free_limit.action": "Back to Settings",
- "batch.entry": "Select multiple files",
+ "batch.entry": "Select multiple STL files",
  "batch.entry.pro": "Pro",
  "batch.title": "Batch conversion",
  "batch.count": "{n} files",
