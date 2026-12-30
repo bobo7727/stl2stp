@@ -333,6 +333,12 @@ void main() {
       expect(key('stepChooseOther'), findsOneWidget);
     });
 
+    testWidgets('the same for a file that ends before the first look at the counts', (tester) async {
+      await open(tester, [FakeScene()..externalFilesMissing = 1..finish(StepStatus.empty)]);
+      await tester.pump(const Duration(milliseconds: 1)); // less than one poll
+      expect(textOf(tester, 'stepErrorTitle'), 'The parts are in other files');
+    });
+
     testWidgets('small iPhone, large text: the way out of an error is on the screen', (tester) async {
       final scene = FakeScene();
       await open(tester, [scene], size: const Size(375, 667), text: 2.35);
@@ -420,6 +426,15 @@ void main() {
   });
 
   group('units', () {
+    test('the unit of the file is shown in the language of the app', () async {
+      final zh = await S.load('zh'), en = await S.load('en');
+      expect(unitName(zh, 'millimetre'), '毫米');
+      expect(unitName(en, 'inch'), 'Inches');
+      expect(unitName(zh, 'millimetre+inch'), '毫米 + 英寸');
+      expect(unitName(zh, 'furlong'), 'furlong', reason: 'better than nothing');
+      expect(unitName(zh, ''), '没有写');
+    });
+
     testWidgets('unknown unit: millimetres, and said so', (tester) async {
       final scene = FakeScene(unit: '');
       await open(tester, [scene]);

@@ -306,7 +306,7 @@ class StepScreenState extends State<StepScreen> {
               const SizedBox(height: 8),
               if (size != null)
                 row(s.t('step.size.model'), '${i.curved ? '≈ ' : ''}$size ${controller.inches ? 'in' : 'mm'}'),
-              row(s.t('step.info.unit'), i.unit.isEmpty ? s.t('step.info.unit_none') : i.unit),
+              row(s.t('step.info.unit'), unitName(s, i.unit)),
               row(s.t('step.parts'), formatCount(i.parts)),
               row(s.t('step.info.triangles'), formatCount(i.trianglesDisplayed)),
               row(s.t('step.info.schema'), schemaName(i.schema)),
@@ -320,6 +320,24 @@ class StepScreenState extends State<StepScreen> {
       },
     );
   }
+}
+
+/// The unit of the file in the user's language; a rare one as the file says it.
+String unitName(S s, String unit) {
+  if (unit.isEmpty) return s.t('step.info.unit_none');
+  const known = {
+    'millimetre': 'mm', 'millimeter': 'mm', 'mm': 'mm', //
+    'centimetre': 'cm', 'centimeter': 'cm', 'cm': 'cm', //
+    'metre': 'm', 'meter': 'm', 'm': 'm', //
+    'micrometre': 'um', 'micrometer': 'um', 'micron': 'um', //
+    'inch': 'in', 'inches': 'in', 'in': 'in', //
+    'foot': 'ft', 'feet': 'ft', 'ft': 'ft',
+  };
+  // A file can use more than one.
+  return unit.split('+').map((u) {
+    final key = known[u.trim().toLowerCase()];
+    return key == null ? u : s.t('step.info.unit.$key');
+  }).join(' + ');
 }
 
 /// "AP214" instead of "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }".

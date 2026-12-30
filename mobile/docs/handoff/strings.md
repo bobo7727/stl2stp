@@ -1,6 +1,6 @@
 # 界面文案全表（自动生成，请勿手改）
 
-> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 458 个键（设计稿表 177 + App 专用 281）。
+> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 464 个键（设计稿表 177 + App 专用 287）。
 > “使用位置”是 `app/lib` 里以字符串字面量出现该键的文件；`preset.${p.name}`、`help.$id.title`、`converting.stage.${st.name}` 这类拼接键标为“动态键”。“—”表示没有直接引用：多数是设计稿为 iOS 原生分享面板等预留的文案，或通过 `${i + 1}` 之类表达式拼出的键（如 `onboarding.2.step1..3`）。
 
 改文案：设计稿表改 `design/ui/strings_*.json` 后运行 `app/tool/sync_strings.sh`；App 专用表改 `app/tool/app_strings.py` 后运行 `python3 tool/app_strings.py`；最后重新运行本脚本。详见 [recipes.md R2](recipes.md#r2-新增或修改一条界面文案)。
@@ -368,12 +368,18 @@
 | `step.info.schema` | STEP 版本 | STEP version | step/step_screen.dart |
 | `step.info.triangles` | 三角形 | Triangles | step/step_screen.dart |
 | `step.info.unit` | 文件单位 | Unit in the file | step/step_screen.dart |
+| `step.info.unit.cm` | 厘米 | Centimetres | step/step_screen.dart（动态键） |
+| `step.info.unit.ft` | 英尺 | Feet | step/step_screen.dart（动态键） |
+| `step.info.unit.in` | 英寸 | Inches | step/step_screen.dart（动态键） |
+| `step.info.unit.m` | 米 | Metres | step/step_screen.dart（动态键） |
+| `step.info.unit.mm` | 毫米 | Millimetres | step/step_screen.dart（动态键） |
+| `step.info.unit.um` | 微米 | Micrometres | step/step_screen.dart（动态键） |
 | `step.info.unit_none` | 没有写 | Not given | step/step_screen.dart |
 | `step.keep_waiting` | 继续等 | Keep Waiting | step/step_screen.dart |
 | `step.low_detail` | 正以较低精度显示，曲面会粗糙一些，尺寸也不够准。 | Shown with less detail. Curves look coarser and sizes are less exact. | step/step_screen.dart |
 | `step.missing` | 文件没有完整显示。缺少：{list}。 | Not everything in this file is shown. Missing: {list}. | step/step_screen.dart |
 | `step.missing.colors` | 部分颜色 | some colors | step/step_screen.dart |
-| `step.missing.external` | 存在其他文件里的零件 {n} 个 | parts stored in other files ({n}) | step/step_screen.dart |
+| `step.missing.external` | 存放在另外 {n} 个文件里的零件 | parts stored in other files (files: {n}) | step/step_screen.dart |
 | `step.missing.faces` | 损坏的面 {n} 个 | damaged faces ({n}) | step/step_screen.dart |
 | `step.missing.parts` | 零件 {n} 个 | parts ({n}) | step/step_screen.dart |
 | `step.missing.sep` | 、 | ,  | step/step_screen.dart |

@@ -118,6 +118,8 @@ class StepController extends ChangeNotifier {
       final memory = r.status == StepStatus.memory || r.status == StepStatus.tooLarge;
       lessDetailHelps = memory && !lowDetail && parts.isNotEmpty;
       phase = StepPhase.failed;
+      // A small file can end before the first poll; the reason is in the counts.
+      info = _scene?.info() ?? info;
       _drop();
       notifyListeners();
       return;
