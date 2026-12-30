@@ -72,7 +72,7 @@ flowchart TD
 |---|---|---|
 | 右上“?” | 打开帮助页 | `help.open`（tooltip）/ `helpButton` |
 | 右上齿轮 | 打开设置 | `home.settings`（tooltip）/ `settingsButton` |
-| 标题 + 标语 | “STL2STP”“让网格模型重新可编辑” | `home.title`、`app.tagline` |
+| 标题 + 标语 | “STEP查看器”“查看 STEP 模型，也能把 STL 转成 STEP / IGES” | `home.title`、`app.tagline` |
 | 演示模式横幅（黄） | 只在找不到核心库或 `STL2STP_DEMO=1` 时显示 | `x.demo_banner` |
 | 导入卡片 | 点按 → 系统文件选择器（只选 .stl）；选择器不可用（如 WSLg）时弹“输入 STL 文件路径”对话框 | `home.import`、`home.import_hint`、`x.open_path.*` / `importCard`、`pathField` |
 | 拖放（桌面） | 把文件拖进窗口：取第一个 `.stl`；拖入时显示“松开即可导入”；非 STL 提示“只支持 .stl 文件” | `x.drop_here`、`x.drop_not_stl` |
