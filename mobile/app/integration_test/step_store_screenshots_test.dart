@@ -45,6 +45,9 @@ void main() {
 
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  // The simulator may turn accessibility on in the middle of a test, which
+  // flutter_test reports as a leaked SemanticsHandle.
+  binding.platformDispatcher.semanticsEnabledTestValue = false;
   final taken = <String>{};
 
   tearDownAll(() {
@@ -75,6 +78,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String k) async {
+    // On a slow simulator the page may still be sliding in.
+    await until(tester, () => key(k).hitTestable().evaluate().isNotEmpty, k);
     await tester.tap(key(k));
     await settle(tester);
   }
