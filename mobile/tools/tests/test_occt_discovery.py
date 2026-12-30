@@ -13,7 +13,8 @@ import unittest
 
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
-TOOLKITS = ('TKDESTEP', 'TKDEIGES', 'TKXSBase', 'TKBool', 'TKBO', 'TKPrim',
+TOOLKITS = ('TKDESTEP', 'TKDEIGES', 'TKXCAF', 'TKLCAF', 'TKCDF', 'TKMesh',
+            'TKXSBase', 'TKBool', 'TKBO', 'TKPrim',
             'TKShHealing', 'TKTopAlgo', 'TKGeomAlgo', 'TKBRep', 'TKGeomBase',
             'TKG3d', 'TKG2d', 'TKMath', 'TKernel', 'TKDE')
 

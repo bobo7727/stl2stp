@@ -30,6 +30,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 ca-certificates curl
 
+      # Also a check before every release build.
+      - name: OCCT discovery test
+        run: python3 mobile/tools/tests/test_occt_discovery.py
+
       - name: Cache OCCT 8.0.1 install
         id: occt-cache
         uses: actions/cache@v4
