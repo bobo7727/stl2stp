@@ -156,6 +156,7 @@ step_pictures() { # device udid
   rm -rf "$SHOTS" "${OUT:?}/step-$device"
   mkdir -p "$SHOTS/in" "$OUT/step-$device"
   cp ../core/tests/step/data/*.step "$SHOTS/in/"
+  python3 tool/ios/sample_gear.py "$SHOTS/in/gear.stl"
   printf '%s' "$device" >"$SHOTS/enabled"
   serve_requests "$udid" "$OUT/step-$device" &
   server=$!
@@ -166,6 +167,41 @@ step_pictures() { # device udid
   cat "$SHOTS/result.txt" "$SHOTS/measurements.txt" 2>/dev/null || true
   [ "$ok" = 1 ] || show_failure "step-$device.log"
   [ "$ok" = 1 ]
+}
+
+# Hands files to the app through iOS itself: one starts it, one finds it in the
+# background. Only reported: whether simctl can open a file depends on the simulator.
+cold_open() { # udid
+  local udid="$1" waited=0 result="iOS did not open the file"
+  rm -rf "$SHOTS" "${OUT:?}/step-open"
+  mkdir -p "$SHOTS/in" "$OUT/step-open"
+  cp ../core/tests/step/data/winch.step "$SHOTS/in/Cold.STP"
+  cp ../core/tests/step/data/gear.step "$SHOTS/in/Warm.step"
+  printf cold >"$SHOTS/enabled"
+  serve_requests "$udid" "$OUT/step-open" &
+  server=$!
+  xcrun simctl terminate "$udid" com.stl2stp.stl2stpApp 2>>"$LOGS/simctl.log" || true
+  if xcrun simctl openurl "$udid" "file://$SHOTS/in/Cold.STP" 2>>"$LOGS/simctl.log"; then
+    while [ ! -e "$SHOTS/cold-ok" ] && [ ! -e "$SHOTS/result.txt" ] && [ "$waited" -lt 150 ]; do
+      sleep 1
+      waited=$((waited + 1))
+    done
+    if [ -e "$SHOTS/cold-ok" ]; then
+      result="started by the file"
+      xcrun simctl launch "$udid" com.apple.Preferences >>"$LOGS/simctl.log" 2>&1 || true
+      xcrun simctl openurl "$udid" "file://$SHOTS/in/Warm.step" 2>>"$LOGS/simctl.log" || true
+      waited=0
+      while [ ! -e "$SHOTS/result.txt" ] && [ "$waited" -lt 90 ]; do
+        sleep 1
+        waited=$((waited + 1))
+      done
+      if [ "$(cat "$SHOTS/result.txt" 2>/dev/null)" = ok ]; then result="$result, and opened from the background"; fi
+    fi
+  fi
+  stop_server
+  xcrun simctl io "$udid" screenshot --type=png "$OUT/step-open/last.png" 2>>"$LOGS/simctl.log" || true
+  echo "Files opened by iOS: $result"
+  cat "$SHOTS/result.txt" 2>/dev/null || true
 }
 
 entry=integration_test/store_screenshots_test.dart
@@ -190,6 +226,7 @@ grep -E "Executed [0-9]+ test|Test Suite 'All tests'|Test run with" "$LOGS/runne
 
 if [ "${CHECK:-screenshots}" = step-viewer ]; then
   step_pictures iphone "$iphone" || failed="$failed step-iphone"
+  cold_open "$iphone"
   xcrun simctl shutdown "$iphone" || true
   small="$(small_simulator)"
   boot "$small"

@@ -6,6 +6,7 @@
 # With check = step-viewer the pictures are those of the STEP viewer, for review.
 # With check = core-size it does something else instead: builds the core for a device and
 # an unsigned app, and prints how much the STEP viewer functions add to the app.
+# step-viewer-and-size does both, side by side.
 name: iOS store screenshots
 
 on:
@@ -13,7 +14,7 @@ on:
     inputs:
       check:
         type: choice
-        options: [screenshots, step-viewer, core-size]
+        options: [screenshots, step-viewer, core-size, step-viewer-and-size]
         default: screenshots
 
 permissions:
@@ -82,7 +83,7 @@ jobs:
 
       - name: RunnerTests and all screenshots
         env:
-          CHECK: ${{ inputs.check }}
+          CHECK: ${{ inputs.check == 'step-viewer-and-size' && 'step-viewer' || inputs.check }}
         run: bash tool/ios/store_screenshots.sh
 
       - name: Upload screenshots and logs
@@ -95,7 +96,7 @@ jobs:
           retention-days: 14
 
   core-size:
-    if: inputs.check == 'core-size'
+    if: endsWith(inputs.check, 'size')
     runs-on: macos-26 # standard Apple silicon runner; never -large / -xlarge
     timeout-minutes: 150
     env:

@@ -40,6 +40,11 @@ if name == 'xcrun' and args[:3] == ['simctl', 'list', 'runtimes']:
                                    for i, v in (('iOS-18-6', '18.6'), ('iOS-26-2', '26.2'), ('tvOS-26-5', '26.5'))]}))
 if name == 'xcrun' and args[:2] == ['simctl', 'create']:
     print('MADE-' + args[-1].rsplit('.', 1)[-1])
+if name == 'xcrun' and args[:2] == ['simctl', 'openurl']:
+    assert (shots / 'enabled').read_text() == 'cold' and pathlib.Path(args[-1][7:]).is_file()
+    if os.environ.get('MOCK_NO_OPENURL'):
+        sys.exit(1)
+    (shots / ('cold-ok' if args[-1].endswith('Cold.STP') else 'result.txt')).write_text('ok')
 if name == 'xcrun' and args[:2] == ['simctl', 'io']:
     pathlib.Path(args[-1]).write_bytes(b'png ' + args[2].encode())
 if name == 'xcodebuild' and 'test-without-building' in args:
@@ -133,7 +138,8 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
     def step_data(self):
         data = self.root / "mobile/core/tests/step/data"
         data.mkdir(parents=True)
-        (data / "winch.step").write_text("ISO-10303-21;")
+        for name in ("winch.step", "gear.step"):
+            (data / name).write_text("ISO-10303-21;")
 
     def test_step_viewer_on_three_devices(self):
         self.step_data()
@@ -141,6 +147,7 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         for device in ("iphone", "small", "ipad"):
             self.assertEqual(self.pictures("step-" + device), ["01-home.png"])
+        self.assertIn("started by the file, and opened from the background", run.stdout)
         self.assertTrue(any("-only-testing:RunnerTests" in args for args in self.logged_runs()))
         entry = [args for name, args in self.calls if name == "flutter"][0]
         self.assertIn("integration_test/step_viewer_test.dart", entry)
@@ -153,6 +160,12 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("step-small", run.stderr)
         self.assertEqual(self.pictures("step-ipad"), ["01-home.png"])
+
+    def test_a_simulator_that_opens_no_files_does_not_fail_the_run(self):
+        self.step_data()
+        run = self.run_script(CHECK="step-viewer", MOCK_NO_OPENURL="1")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("iOS did not open the file", run.stdout)
 
     def test_one_build_and_all_pictures(self):
         run = self.run_script()

@@ -27,7 +27,13 @@ final class StoreScreenshotsTests: XCTestCase {
     let result = shots.appendingPathComponent("result.txt")
     let deadline = Date().addingTimeInterval(1500)
     let shareShown = shots.appendingPathComponent("share-shown")
+    let openURL = shots.appendingPathComponent("open-url")
     while !files.fileExists(atPath: result.path), Date() < deadline {
+      if let path = try? String(contentsOf: openURL, encoding: .utf8) {
+        try files.removeItem(at: openURL)
+        let taken = await Self.open(URL(fileURLWithPath: path))
+        XCTAssertTrue(taken, path)
+      }
       if !files.fileExists(atPath: shareShown.path), await Self.isShareSheetUp() {
         try Data().write(to: shareShown)
       }
@@ -36,6 +42,12 @@ final class StoreScreenshotsTests: XCTestCase {
     let text = (try? String(contentsOf: result, encoding: .utf8)) ?? "no result within 25 minutes"
     session.clearTransactions()
     XCTAssertEqual(text, "ok")
+  }
+
+  /// What iOS does when another app hands over a file.
+  @MainActor private static func open(_ url: URL) -> Bool {
+    let app = UIApplication.shared
+    return app.delegate?.application?(app, open: url, options: [:]) ?? false
   }
 
   @MainActor private static func isShareSheetUp() -> Bool {
