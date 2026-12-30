@@ -69,6 +69,10 @@ if name == 'xcodebuild' and 'test-without-building' in args:
         sys.exit('error: no price')
     names = ['en-01-result', 'en-02-preview', 'en-03-settings', 'en-04-share',
              'zh-01-result', 'zh-02-preview', 'zh-03-settings']
+    if mode == 'viewer':
+        assert (shots / 'in/winch.step').is_file()
+        names = [l + p for l in ('en-', 'zh-') for p in
+                 ('1-assembly', '2-part-and-list', '3-only-this-part', '4-same-size', '5-home')]
     if mode == 'iap':
         names += ['iap-tip-review-en', 'iap-pro-review-en']
     if mode == os.environ.get('MOCK_MISSING'):
@@ -166,6 +170,15 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         run = self.run_script(CHECK="step-viewer", MOCK_NO_OPENURL="1")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("iOS did not open the file", run.stdout)
+
+    def test_store_pictures_of_the_step_viewer(self):
+        self.step_data()
+        run = self.run_script(CHECK="step-store")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        for folder in ("iphone-1320x2868", "ipad-2064x2752"):
+            self.assertEqual(len(self.pictures(folder)), 10)
+        entry = [args for name, args in self.calls if name == "flutter"][0]
+        self.assertIn("integration_test/step_store_screenshots_test.dart", entry)
 
     def test_one_build_and_all_pictures(self):
         run = self.run_script()

@@ -17,6 +17,9 @@
 # for the store, on an iPhone, the smallest supported iPhone with large text, and
 # an iPad: build/store-screenshots/step-*/*.png. RunnerTests run in both cases.
 #
+# CHECK=step-store takes the store pictures of the STEP viewer, in both languages:
+#   build/store-screenshots/{iphone-1320x2868,ipad-2064x2752}/{en,zh}-*.png
+#
 # How it works: the app is built with integration_test/store_screenshots_test.dart
 # as entry point. That test drives the real pages and drops <name>.request into
 # $SHOTS; this script answers with a real simulator screenshot.
@@ -121,12 +124,17 @@ show_failure() {
 take_screenshots() { # folder width height udid mode
   local folder="$1" width="$2" height="$3" udid="$4" mode="$5" attempt ok name
   local names="en-01-result en-02-preview en-03-settings en-04-share zh-01-result zh-02-preview zh-03-settings"
+  if [ "$mode" = viewer ]; then
+    names=""
+    for name in 1-assembly 2-part-and-list 3-only-this-part 4-same-size 5-home; do names="$names en-$name zh-$name"; done
+  fi
   if [ "$mode" = iap ]; then names="$names iap-tip-review-en iap-pro-review-en"; fi
   for attempt in 1 2; do
     # The second attempt starts from nothing, so a stale picture can never pass.
     rm -rf "$SHOTS" "${OUT:?}/$folder"
     mkdir -p "$SHOTS/in" "$OUT/$folder"
     python3 tool/ios/sample_gear.py "$SHOTS/in/gear.stl"
+    if [ "$mode" = viewer ]; then cp ../core/tests/step/data/winch.step "$SHOTS/in/"; fi
     printf '%s' "$mode" >"$SHOTS/enabled"
     serve_requests "$udid" "$OUT/$folder" &
     server=$!
@@ -206,6 +214,11 @@ cold_open() { # udid
 
 entry=integration_test/store_screenshots_test.dart
 if [ "${CHECK:-screenshots}" = step-viewer ]; then entry=integration_test/step_viewer_test.dart; fi
+iphone_mode=iap ipad_mode=store
+if [ "${CHECK:-screenshots}" = step-store ]; then
+  entry=integration_test/step_store_screenshots_test.dart
+  iphone_mode=viewer ipad_mode=viewer
+fi
 
 iphone="$(find_simulator 'iPhone 17 Pro Max' 'iPhone 16 Pro Max')"
 ipad="$(find_simulator 'iPad Pro 13-inch')"
@@ -245,12 +258,12 @@ if [ "${CHECK:-screenshots}" = step-viewer ]; then
 fi
 
 echo "iPhone screenshots..."
-take_screenshots iphone-1320x2868 1320 2868 "$iphone" iap || failed="$failed iPhone-screenshots"
+take_screenshots iphone-1320x2868 1320 2868 "$iphone" "$iphone_mode" || failed="$failed iPhone-screenshots"
 xcrun simctl shutdown "$iphone" || true
 
 echo "iPad screenshots..."
 boot "$ipad"
-take_screenshots ipad-2064x2752 2064 2752 "$ipad" store || failed="$failed iPad-screenshots"
+take_screenshots ipad-2064x2752 2064 2752 "$ipad" "$ipad_mode" || failed="$failed iPad-screenshots"
 xcrun simctl shutdown "$ipad" || true
 
 if [ -n "$failed" ]; then

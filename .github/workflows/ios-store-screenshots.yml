@@ -4,6 +4,7 @@
 # no secrets. Manual.
 #
 # With check = step-viewer the pictures are those of the STEP viewer, for review.
+# With check = step-store they are the store pictures of the STEP viewer.
 # With check = core-size it does something else instead: builds the core for a device and
 # an unsigned app, and prints how much the STEP viewer functions add to the app.
 # step-viewer-and-size does both, side by side.
@@ -14,7 +15,7 @@ on:
     inputs:
       check:
         type: choice
-        options: [screenshots, step-viewer, core-size, step-viewer-and-size]
+        options: [screenshots, step-viewer, step-store, core-size, step-viewer-and-size]
         default: screenshots
 
 permissions:
