@@ -693,6 +693,26 @@ void main() {
     expect(anyCard, findsOneWidget, reason: 'the one in the home column is enough');
   });
 
+  testWidgets('small iPhone, large text: all stages of a conversion can be reached', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.35;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final st = await makeState(tester, size: const Size(375, 667));
+    engine.gate = Completer();
+    final model = _model(100);
+    await tester.pumpWidget(Stl2StpApp(
+        state: st, homeOverride: ConvertingScreen(request: st.requestFor(model.info, const ConvertSettings()), model: model)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    final last = find.byIcon(Icons.radio_button_unchecked).last;
+    await tester.ensureVisible(last);
+    await tester.pump();
+    final cancel = tester.getRect(find.byKey(const Key('cancelButton')));
+    expect(tester.getRect(last).bottom, lessThan(cancel.top));
+    expect(cancel.bottom, lessThanOrEqualTo(667), reason: 'the way out stays on the screen');
+    engine.gate!.complete();
+    await tester.pumpAndSettle();
+  });
+
   group('layout', () {
     for (final lang in ['en', 'zh']) {
       for (final (size, scale) in [
