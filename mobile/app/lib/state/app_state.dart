@@ -17,6 +17,7 @@ import '../purchase/mock_purchase_service.dart';
 import '../purchase/purchase.dart' show tipServiceFor;
 import '../purchase/purchase_service.dart';
 import '../purchase/tip_service.dart';
+import '../step/incoming_files.dart';
 import '../step/opening_marker.dart';
 import 'history.dart';
 
@@ -34,11 +35,13 @@ class AppState extends ChangeNotifier {
     int? memoryBudgetBytes,
     BackgroundTasks? background,
     Haptics? haptics,
+    IncomingFiles? incoming,
   })  : purchase = purchase ?? MockPurchaseService(prefs),
         _tipsOverride = tips,
         detectedMemoryBudget = memoryBudgetBytes ?? MemoryBudget.fallbackBytes,
         background = background ?? BackgroundTasks(),
-        haptics = haptics ?? Haptics() {
+        haptics = haptics ?? Haptics(),
+        incoming = incoming ?? IncomingFiles() {
     _deleteWork(_inProgress); // the app was closed during a conversion
     _stepClosedLastTime = openingMarker.take();
     _history = HistoryStore(File(p.join(outputDir.path, 'history.json')));
@@ -96,6 +99,9 @@ class AppState extends ChangeNotifier {
 
   /// Haptic feedback (no-op on desktop).
   final Haptics haptics;
+
+  /// STEP files that other apps hand over (iOS).
+  final IncomingFiles incoming;
 
   /// Budget used for the memory check: the `memoryBudgetMB` preference when
   /// set (configurable per device), else [detectedMemoryBudget].

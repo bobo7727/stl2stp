@@ -284,6 +284,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
   late final AppState _state;
   int? _backgroundTask;
   bool _ended = false;
+  late final VoidCallback _releaseIncoming;
 
   @override
   void initState() {
@@ -301,6 +302,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       maxFacesNow: () => state.maxFacesNow,
       onFileDone: (_, _) => state.recordConversion(),
     )..addListener(_changed);
+    _releaseIncoming = state.incoming.hold();
     WidgetsBinding.instance.addObserver(this);
     state.haptics.start();
     // One background task for the whole batch.
@@ -321,6 +323,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       debugPrint('batch run failed: $e');
     }
     _ended = true;
+    _releaseIncoming();
     final id = _backgroundTask;
     _backgroundTask = null;
     if (id != null) await _state.background.end(id);
@@ -338,6 +341,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _releaseIncoming();
     _runner.removeListener(_changed);
     if (!_runner.finished) _runner.stop(BatchStopReason.cancelled);
     final id = _backgroundTask;

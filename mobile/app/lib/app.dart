@@ -8,6 +8,7 @@ import 'screens/flow.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'state/app_state.dart';
+import 'step/incoming_files.dart';
 import 'theme/tokens.dart';
 
 /// Wraps the whole UI so tests/tools can capture screenshots of it.
@@ -58,8 +59,11 @@ class Stl2StpApp extends StatelessWidget {
                   locale != null && locale.languageCode == 'zh'
                   ? const Locale('zh')
                   : const Locale('en'),
-              builder: (context, child) =>
-                  RepaintBoundary(key: screenshotKey, child: child),
+              builder: (context, child) => IncomingFilesOpener(
+                files: state.incoming,
+                navigator: navigatorKey,
+                child: RepaintBoundary(key: screenshotKey, child: child),
+              ),
               home:
                   homeOverride ??
                   (st.engine is UnavailableEngine

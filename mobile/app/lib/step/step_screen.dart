@@ -40,16 +40,38 @@ Future<void> pickAndOpenStep(BuildContext context) async {
   await openStep(context, path, deleteCopy: true);
 }
 
-/// The viewer takes the whole window, on iPad too.
+/// The viewer that is open; there is never more than one.
+Route<void>? _viewer;
+
+/// The viewer takes the whole window, on iPad too. An open one is replaced, with
+/// whatever it shows on top of itself.
 Future<void> openStep(BuildContext context, String path, {bool deleteCopy = false}) async {
-  await Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute<void>(builder: (_) => StepScreen(path: path)));
-  // iOS hands over a copy in the temporary folder. Nothing else uses it.
-  if (deleteCopy && Platform.isIOS) {
-    try {
-      await File(path).delete();
-    } catch (_) {}
+  final nav = Navigator.of(context, rootNavigator: true);
+  final open = _viewer;
+  final route = _viewer = MaterialPageRoute<void>(builder: (_) => StepScreen(path: path));
+  if (open != null && open.isActive && open.navigator == nav) {
+    nav.popUntil((r) => identical(r, open));
+    await nav.pushReplacement(route);
+  } else {
+    await nav.push(route);
   }
+  if (identical(_viewer, route)) _viewer = null;
+  if (deleteCopy) deleteStepCopy(path);
+}
+
+/// Only iOS hands over copies; elsewhere the path is the user's own file.
+@visibleForTesting
+bool stepCopies = Platform.isIOS;
+
+/// iOS hands over a copy in the temporary folder that nothing else uses. One from
+/// another app has a folder of its own there (OpenedFiles.swift).
+void deleteStepCopy(String path) {
+  if (!stepCopies || path.isEmpty) return;
+  try {
+    File(path).deleteSync();
+    final folder = File(path).parent;
+    if (p.basename(folder.parent.path) == 'opened') folder.deleteSync(); // only when empty
+  } catch (_) {}
 }
 
 class StepScreen extends StatefulWidget {

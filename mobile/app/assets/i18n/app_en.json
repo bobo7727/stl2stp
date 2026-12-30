@@ -65,6 +65,8 @@
  "help.weld.body": "Some programs export STL files where points that should be the same differ by a tiny amount (a sphere pole, for example). The model looks closed but has invisible gaps, so it does not become a solid.\nWeld is on by default: vertices closer than one millionth of the model diagonal become one point. Only points on such gaps are touched; thin walls and small features are left alone and no degenerate triangles are created. The done screen then says the input was repaired.\nTurn it off to join only identical coordinates.",
  "step.open": "Open STEP File",
  "step.open_hint": "View .step and .stp models",
+ "step.incoming.wait": "“{name}” opens when this has finished",
+ "step.incoming.failed": "The file did not arrive. Try again, or choose it in the app.",
  "step.wrong_type": "Choose a .step or .stp file",
  "step.closed_last_time": "The app closed unexpectedly while opening “{name}”. The file may be damaged or too large for this device.",
  "step.stage.waiting": "Waiting for the previous task to finish…",

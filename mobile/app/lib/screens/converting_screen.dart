@@ -33,6 +33,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
   String? _autoCancelKey;
   bool _running = true;
   int? _backgroundTask;
+  late final VoidCallback _releaseIncoming;
 
   /// Time spent with the app in the background during this conversion.
   final _backgroundClock = Stopwatch();
@@ -47,6 +48,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     super.initState();
     final state = _state = AppScope.read(context);
     _cancel = state.engine.newCancelToken();
+    _releaseIncoming = state.incoming.hold();
     WidgetsBinding.instance.addObserver(this);
     state.haptics.start();
     // iOS: keep running for a while if the user leaves the app (no-op elsewhere).
@@ -65,6 +67,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     if (_running) _cancel.cancel();
     _tick?.cancel();
     _endBackgroundTask();
+    _releaseIncoming(); // the next page is there by now
     super.dispose();
   }
 

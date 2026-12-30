@@ -7,6 +7,7 @@ import os
   private var backgroundChannel: FlutterMethodChannel?
   private var memoryChannel: FlutterMethodChannel?
   private var storeHost: StoreChannelHost?
+  let openedFiles = OpenedFiles()
   private var backgroundTasks: [Int: UIBackgroundTaskIdentifier] = [:]
   private var nextTaskID = 1
 
@@ -23,7 +24,17 @@ import os
     let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
     installNativeChannels()
     installStoreChannel()
+    installOpenedFiles()
     return launched
+  }
+
+  /// A STEP file from another app, at launch as well as later.
+  override func application(
+    _ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    guard OpenedFiles.accepts(url) else { return super.application(app, open: url, options: options) }
+    openedFiles.add(url)
+    return true
   }
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
@@ -31,11 +42,18 @@ import os
     // A host may attach its Flutter controller after didFinishLaunching.
     installNativeChannels()
     installStoreChannel()
+    installOpenedFiles()
   }
 
   override func applicationWillTerminate(_ application: UIApplication) {
     disposeNativeChannels()
+    openedFiles.dispose()
     super.applicationWillTerminate(application)
+  }
+
+  private func installOpenedFiles() {
+    guard !openedFiles.isInstalled, let registrar = registrar(forPlugin: "Stl2StpFiles") else { return }
+    openedFiles.install(messenger: registrar.messenger())
   }
 
   /// Independent of the background/memory channels so an early return there

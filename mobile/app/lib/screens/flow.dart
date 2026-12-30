@@ -142,6 +142,7 @@ Future<void> openModel(BuildContext context, String path, {bool replace = false}
   final detail = detailNavigatorKey.currentState;
   final nav = detail ?? Navigator.of(context);
   final s = S.of(context);
+  final releaseIncoming = state.incoming.hold();
   final overlay = _showLoading(context, s.t('import.loading'));
   LoadedModel? model;
   int? errorStatus;
@@ -163,6 +164,7 @@ Future<void> openModel(BuildContext context, String path, {bool replace = false}
     errorMsg = '$e';
   } finally {
     overlay.remove();
+    releaseIncoming();
   }
   Route<void> route;
   if (model != null) {

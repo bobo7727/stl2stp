@@ -91,6 +91,8 @@ S = {
  # ---- STEP viewer ----
  'step.open': ('打开 STEP', 'Open STEP File'),
  'step.open_hint': ('查看 .step 和 .stp 模型', 'View .step and .stp models'),
+ 'step.incoming.wait': ('“{name}”会在当前任务完成后打开', '“{name}” opens when this has finished'),
+ 'step.incoming.failed': ('文件没有传过来。请重试，或在 App 里选择它。', 'The file did not arrive. Try again, or choose it in the app.'),
  'step.wrong_type': ('请选择 .step 或 .stp 文件', 'Choose a .step or .stp file'),
  'step.closed_last_time': ('上次打开“{name}”时，App 意外关闭了。这个文件可能已损坏，或者对这台设备来说太大。', 'The app closed unexpectedly while opening “{name}”. The file may be damaged or too large for this device.'),
  'step.stage.waiting': ('正在等上一个任务结束…', 'Waiting for the previous task to finish…'),
