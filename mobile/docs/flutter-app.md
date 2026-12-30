@@ -248,7 +248,7 @@ Windows 上已有 Android SDK、NDK 28.2 和模拟器镜像，Flutter 也能编 
 ## 11. iPad 分栏和历史滑动
 
 - `useSplitLayout(size)`：宽度 ≥ 900，或者最短边 ≥ 600 且宽度 ≥ 700（iPad 竖屏 820×1180 也算）时用分栏；iPad 侧拉（Slide Over，约 375 宽）和手机布局不变。
-- 分栏：左边固定 340 宽，是首页内容（导入卡片、示例、帮助/设置按钮）加完整历史；右边是一个嵌套 `Navigator`（`detailNavigatorKey`），预览 → 转换中 → 完成/错误都在右栏里走，右栏按自己的宽度布局（单独的 `MediaQuery`），并有自己的 `ScaffoldMessenger`（提示条不会在两栏重复出现）。没选模型时右栏显示占位提示（`x.split.placeholder`）。`openModel` 有右栏时在右栏里打开并替换掉之前的页面。
+- 分栏：左边固定 340 宽，是首页内容（打开 STEP 卡片、导入卡片、示例、帮助/设置按钮）加完整历史；右边是一个嵌套 `Navigator`（`detailNavigatorKey`），预览 → 转换中 → 完成/错误都在右栏里走，右栏按自己的宽度布局（单独的 `MediaQuery`），并有自己的 `ScaffoldMessenger`（提示条不会在两栏重复出现）。没选模型时右栏显示占位提示（`x.split.placeholder`）。`openModel` 有右栏时在右栏里打开并替换掉之前的页面。
 - 历史行（`lib/widgets/history_list.dart`，首页“最近”和历史页共用）：
   - 向右滑：再次分享（行不消失）；向左滑：删除记录和文件；点一行也是再次分享。
   - 输出文件已不存在：不分享，提示“……已不存在，无法分享”，带“删除记录”按钮（只删记录）。

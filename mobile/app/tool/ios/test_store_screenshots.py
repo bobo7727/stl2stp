@@ -177,6 +177,8 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         for folder in ("iphone-1320x2868", "ipad-2064x2752"):
             self.assertEqual(len(self.pictures(folder)), 10)
+        self.assertTrue(self.pictures("step-home"))
+        self.assertIn("accessibility-large", [args[-1] for name, args in self.calls if name == "xcrun"])
         entry = [args for name, args in self.calls if name == "flutter"][0]
         self.assertIn("integration_test/step_store_screenshots_test.dart", entry)
 

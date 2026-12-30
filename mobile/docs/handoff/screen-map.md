@@ -49,7 +49,7 @@
 
 ## `app/lib/screens/licenses_screen.dart`
 
-- 文案键（12）：`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`settings.about.link_copied`、`x.licenses.all`、`x.licenses.app_text`、`x.licenses.occt_text`、`x.licenses.others`、`x.licenses.rebuild`
+- 文案键（13）：`app.name`、`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`settings.about.link_copied`、`x.licenses.all`、`x.licenses.app_text`、`x.licenses.occt_text`、`x.licenses.others`、`x.licenses.rebuild`
 - widget Key（4）：`allLicenses`、`appLicenseText`、`licenseBody`、`occtLicenseText`
 
 ## `app/lib/screens/memory_dialog.dart`

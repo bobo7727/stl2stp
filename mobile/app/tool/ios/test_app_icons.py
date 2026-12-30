@@ -30,8 +30,8 @@ class AppIconsTest(unittest.TestCase):
     def test_names_and_launch_screens(self):
         runner = icons.APP / "ios/Runner"
         info = plistlib.loads((runner / "Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleName"], "STL2STP")
-        self.assertEqual(info["CFBundleDisplayName"], "STL2STP")
+        self.assertEqual(info["CFBundleName"], "STEP Viewer")
+        self.assertEqual(info["CFBundleDisplayName"], "STEP Viewer")
         for name in ("LaunchScreen", "Main"):
             story = (runner / "Base.lproj" / (name + ".storyboard")).read_text(encoding="utf-8")
             self.assertIn('systemColor="systemGroupedBackgroundColor"', story, name)

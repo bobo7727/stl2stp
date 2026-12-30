@@ -15,14 +15,16 @@
   build-args          The `flutter build` arguments that the pushed tag asks for.
   verify-app APP      The archived app carries the expected identity, and the
                       page for testers only if the tag ends in -test.
+  upload IPA          Send the IPA to App Store Connect with altool. After an
+                      HTTP 5xx or a timeout of Apple's, the same file again.
   codemagic-build-number COUNTER LATEST
                       For codemagic.yaml: the number to build, above both App
                       Store Connect's LATEST and every number GitHub has used.
 
 The tag in $GITHUB_REF decides what is built, from the same commit:
-  ios-testflight/1.1.0-106-test  for testers, with the page of measurements
-  ios-testflight/1.1.0-107       for the App Store, without it
-The lower number is the +N of pubspec.yaml; the other one is the next.
+  ios-testflight/1.1.0-N-test  for testers, with the page of measurements
+  ios-testflight/1.1.0-N       for the App Store, without it
+N is the +N of pubspec.yaml; after a test build of it, N+1 is for the App Store.
 
 Standard library plus the openssl command. Secrets come from the environment;
 they are never printed, and the logs of this public repository must not carry
@@ -36,6 +38,7 @@ import json
 import os
 import plistlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -44,6 +47,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
@@ -51,7 +55,9 @@ RELEASE_VERSION = "1.1.0"
 # 1.0.2 (105) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
 UPLOADED_BUILD = 105
-LANGUAGES = ("en", "zh-Hans")
+# Under the icon. iOS takes the English name for every other language.
+APP_NAMES = {"en": "STEP Viewer", "zh-Hans": "STEP查看器"}
+LANGUAGES = tuple(APP_NAMES)
 ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS
 RUNNER_RELEASE_ID = "97C147071CF9000F007C117D"
@@ -374,7 +380,22 @@ def localization_problems(info, folder):
     missing = [l for l in found if not (Path(folder) / (l + ".lproj") / "InfoPlist.strings").is_file()]
     if missing:
         problems.append("InfoPlist.strings missing for %r" % missing)
+    for language in sorted(set(found) & set(LANGUAGES) - set(missing)):
+        strings = read_strings(Path(folder) / (language + ".lproj") / "InfoPlist.strings")
+        for key in ("CFBundleDisplayName", "CFBundleName"):
+            if strings.get(key) != APP_NAMES[language]:
+                problems.append("%s: %s is %r, not %r" % (language, key, strings.get(key), APP_NAMES[language]))
     return problems
+
+
+def read_strings(path):
+    """A .strings file: text in the source, a binary plist (or UTF-16) in a built app."""
+    data = Path(path).read_bytes()
+    try:
+        return plistlib.loads(data)
+    except (plistlib.InvalidFileException, ValueError, ExpatError):
+        text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8")
+        return dict(re.findall(r'^\s*"?([^"=]+?)"?\s*=\s*"([^"]*)";', text, re.M))
 
 
 def check_test_page(app, wanted):
@@ -393,8 +414,8 @@ def verify_app(app, root=ROOT):
     info = plistlib.loads((Path(app) / "Info.plist").read_bytes())
     expected = {
         "CFBundleIdentifier": BUNDLE_ID,
-        "CFBundleName": "STL2STP",
-        "CFBundleDisplayName": "STL2STP",
+        "CFBundleName": APP_NAMES["en"],
+        "CFBundleDisplayName": APP_NAMES["en"],
         "CFBundleShortVersionString": RELEASE_VERSION,
         "CFBundleVersion": str(build),
         "ITSAppUsesNonExemptEncryption": False,
@@ -407,6 +428,59 @@ def verify_app(app, root=ROOT):
         raise CheckError("; ".join(problems))
     check_test_page(app, test)
     print("OK %s %s (%s)" % (BUNDLE_ID, RELEASE_VERSION, info["CFBundleVersion"]))
+
+
+UPLOAD_RETRIES = 3
+UPLOAD_PAUSE = 60  # seconds
+# An upload takes about 2.5 minutes. Four of these and the pauses still fit in the job.
+UPLOAD_TIMEOUT = 15 * 60
+_REFUSED = re.compile(r"ITMS-\d+|status code: 4\d\d|\(4\d\d\) HTTP|already been (?:used|uploaded)|previously uploaded", re.I)
+_TRANSIENT = re.compile(r"status code: 5\d\d|\(5\d\d\) HTTP|\bHTTP(?: error)? 5\d\d\b|timed[ -]?out|\btime-?out\b", re.I)
+
+
+def run_altool(ipa):
+    """(exit status, output); None as status when it was stopped for taking too long."""
+    command = ["xcrun", "altool", "--upload-app", "-f", str(ipa), "-t", "ios",
+               "--apiKey", os.environ["ASC_API_KEY_ID"], "--apiIssuer", os.environ["ASC_API_ISSUER_ID"]]
+    # Its own process group: xcrun's child must end too.
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        output, _ = process.communicate(timeout=UPLOAD_TIMEOUT)
+        return process.returncode, output.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        return None, output.decode("utf-8", "replace")
+
+
+def upload_result(status, output):
+    """"ok", "retry" or "failed"."""
+    if status == 0 and not re.search(r"UPLOAD FAILED|ERROR ITMS|Failed to upload", output):  # it has exited 0 on failure
+        return "ok" if re.search(r"UPLOAD SUCCEEDED|No errors uploading", output) else "failed"
+    errors = "\n".join(line for line in output.splitlines() if " WARN: " not in line)
+    if _REFUSED.search(errors):
+        return "failed"
+    return "retry" if status is None or _TRANSIENT.search(errors) else "failed"
+
+
+def upload(ipa, run=run_altool, sleep=time.sleep):
+    check_asc_ids()
+    for attempt in range(1 + UPLOAD_RETRIES):
+        if attempt:
+            print("Apple's server did not answer; retry %d of %d in %d s" % (attempt, UPLOAD_RETRIES, UPLOAD_PAUSE), flush=True)
+            sleep(UPLOAD_PAUSE)
+        status, output = run(ipa)
+        print(output, flush=True)
+        result = upload_result(status, output)
+        if result == "ok":
+            print("OK uploaded")
+            return
+        if result == "failed":
+            break
+    ended = "stopped after %d s" % UPLOAD_TIMEOUT if status is None else "altool exit %d" % status
+    hint = ("; an earlier attempt may have arrived all the same, so look for this build in App Store Connect "
+            "before building again") if attempt else ""
+    raise CheckError("upload (%s)%s" % (ended, hint))
 
 
 def main(argv=None):
@@ -425,6 +499,8 @@ def main(argv=None):
     c.add_argument("--export-options", type=Path, required=True)
     v = sub.add_parser("verify-app")
     v.add_argument("app", type=Path)
+    u = sub.add_parser("upload")
+    u.add_argument("ipa", type=Path)
     m = sub.add_parser("codemagic-build-number")
     m.add_argument("counter", type=int)
     m.add_argument("latest")
@@ -443,6 +519,8 @@ def main(argv=None):
             print(install_profile()[0])
         elif args.command == "codemagic-build-number":
             print(codemagic_build_number(args.counter, args.latest))
+        elif args.command == "upload":
+            upload(args.ipa)
         elif args.command == "verify-app":
             verify_app(args.app)
         else:

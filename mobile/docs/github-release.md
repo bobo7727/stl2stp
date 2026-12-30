@@ -38,4 +38,4 @@
    修改后重新打包，先把 `+N` 提到已上传的最大号之上。
 3. 文件进入默认分支后，也可以在 Actions 页 Run workflow，但 **Use workflow from 必须选这类 tag**。
 
-两个 Linux job 依次跑：先 Dart 分析和测试（无密钥），通过后才做密钥、证书、描述文件、构建号预检；都通过才开 macOS job。macOS job 每次从源码编译 OCCT，不用缓存。上传成功后仍要等 Apple 处理。
+两个 Linux job 依次跑：先 Dart 分析和测试（无密钥），通过后才做密钥、证书、描述文件、构建号预检；都通过才开 macOS job。macOS job 每次从源码编译 OCCT，不用缓存。上传时遇到 Apple 的 5xx 或超时，用同一个 IPA 重试，最多 3 次，每次间隔 1 分钟；其他错误直接失败。如果重试后报构建号已被使用，先去 App Store Connect 看这个构建是不是已经传上去了。上传成功后仍要等 Apple 处理。

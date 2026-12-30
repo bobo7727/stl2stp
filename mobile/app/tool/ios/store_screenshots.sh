@@ -19,6 +19,7 @@
 #
 # CHECK=step-store takes the store pictures of the STEP viewer, in both languages:
 #   build/store-screenshots/{iphone-1320x2868,ipad-2064x2752}/{en,zh}-*.png
+# and, for review only, the home page on the smallest iPhone with large text: step-home/.
 #
 # How it works: the app is built with integration_test/store_screenshots_test.dart
 # as entry point. That test drives the real pages and drops <name>.request into
@@ -265,6 +266,14 @@ echo "iPad screenshots..."
 boot "$ipad"
 take_screenshots ipad-2064x2752 2064 2752 "$ipad" "$ipad_mode" || failed="$failed iPad-screenshots"
 xcrun simctl shutdown "$ipad" || true
+
+if [ "${CHECK:-screenshots}" = step-store ]; then
+  small="$(small_simulator)"
+  boot "$small"
+  xcrun simctl ui "$small" content_size accessibility-large
+  step_pictures home "$small" || failed="$failed step-home"
+  xcrun simctl shutdown "$small" || true
+fi
 
 if [ -n "$failed" ]; then
   echo "FAILED:$failed (pictures that were taken are still in $OUT)" >&2

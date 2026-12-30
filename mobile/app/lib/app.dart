@@ -40,7 +40,7 @@ class Stl2StpApp extends StatelessWidget {
           builder: (context) {
             final st = AppScope.of(context);
             return MaterialApp(
-              title: 'STL2STP',
+              onGenerateTitle: (context) => S.of(context).t('app.name'),
               debugShowCheckedModeBanner: false,
               navigatorKey: navigatorKey,
               theme: buildTheme(Brightness.light),

@@ -34,8 +34,8 @@
 | `advanced.verify` | 导出后校验 | Verify After Export | screens/preview_screen.dart |
 | `advanced.verify.desc` | 重新读取导出的文件，确认能正常打开 | Re-reads the exported file to make sure it opens | screens/preview_screen.dart |
 | `advanced.verify.iges_na` | IGES 暂不支持校验 | Verification is not available for IGES | screens/preview_screen.dart |
-| `app.name` | STL2STP | STL2STP | — |
-| `app.tagline` | 把 STL 转成 STEP / IGES，也能看 STEP 模型 | Convert STL to STEP or IGES, and view STEP models | screens/home_screen.dart |
+| `app.name` | STEP查看器 | STEP Viewer | app.dart, screens/licenses_screen.dart |
+| `app.tagline` | 查看 STEP 模型，也能把 STL 转成 STEP / IGES | View STEP models, and convert STL to STEP or IGES | screens/home_screen.dart |
 | `cancel.confirm.body` | 当前进度不会保留。 | Progress will be lost. | screens/converting_screen.dart |
 | `cancel.confirm.no` | 继续转换 | Keep Converting | screens/converting_screen.dart |
 | `cancel.confirm.title` | 确定要取消吗？ | Cancel conversion? | screens/converting_screen.dart |
@@ -119,7 +119,7 @@
 | `home.recent` | 最近转换 | Recent | screens/home_screen.dart |
 | `home.see_all` | 全部 | See All | screens/home_screen.dart |
 | `home.settings` | 设置 | Settings | screens/home_screen.dart |
-| `home.title` | STL2STP | STL2STP | screens/home_screen.dart |
+| `home.title` | STEP查看器 | STEP Viewer | screens/home_screen.dart |
 | `import.help.files` | 文件在微信或 QQ 里？在聊天中打开它，点右上角“…”，选“用其他应用打开”，再选“存储到‘文件’”，然后按上面的步骤导入。 | If the STL is in another app, such as Mail, use Share, then Save to Files. | screens/home_screen.dart |
 | `import.help.step1` | 先把 STL 存到“文件”App | Save the STL to the Files app | screens/home_screen.dart（动态键） |
 | `import.help.step2` | 回到这里，点“导入 STL 文件” | Come back here and tap Import STL File | screens/home_screen.dart（动态键） |
@@ -127,7 +127,7 @@
 | `import.help.title` | 从“文件”导入 | Import from Files | screens/home_screen.dart |
 | `import.loading` | 正在读取模型… | Reading model… | screens/flow.dart |
 | `licenses.core.license` | Apache License 2.0 | Apache License 2.0 | screens/licenses_screen.dart |
-| `licenses.core.name` | STL2STP 和 stl2stp-core | STL2STP and stl2stp-core | screens/licenses_screen.dart |
+| `licenses.core.name` | STEP查看器和 stl2stp-core | STEP Viewer and stl2stp-core | screens/licenses_screen.dart |
 | `licenses.occt.license` | GNU LGPL 2.1，附 Open CASCADE 例外条款 1.0 版 | GNU LGPL 2.1 with the Open CASCADE exception, version 1.0 | screens/licenses_screen.dart |
 | `licenses.occt.name` | Open CASCADE Technology (OCCT) 8.0.1 | Open CASCADE Technology (OCCT) 8.0.1 | screens/licenses_screen.dart |
 | `licenses.occt.notice` | 本 App 使用了 Open CASCADE Technology 软件库（© Open CASCADE SAS）。该库按 GNU 宽通用公共许可证（LGPL）2.1 版发布，并附 Open CASCADE 例外条款。本 App 使用未经修改的 8.0.1 版源代码，静态链接。 | This app uses the Open CASCADE Technology library (© Open CASCADE SAS). The library is distributed under the GNU Lesser General Public License (LGPL) version 2.1 with the Open CASCADE exception. This app uses the unmodified 8.0.1 source, linked statically. | screens/licenses_screen.dart |
@@ -274,7 +274,7 @@
 | `help.title` | 使用帮助 | Help | screens/help_screen.dart, screens/settings_screen.dart |
 | `help.units.body` | STL 文件不记录单位，App 按文件里的数值原样转换，不做缩放。大多数软件导出 STL 时用毫米，所以 CAD 里打开后通常也是毫米。如果打开后大了或小了 25.4 倍，说明原文件是英寸，在 CAD 里导入时选对单位即可。 | STL files carry no units. The app converts the numbers as they are, without scaling. Most tools export STL in millimetres, so the CAD file is usually in millimetres too. If the part is 25.4 times too big or small, the STL was in inches: pick the right unit when importing into CAD. | screens/help_screen.dart（动态键） |
 | `help.units.title` | 尺寸和单位 | Size and units | screens/help_screen.dart（动态键） |
-| `help.viewer.body` | 在首页点“打开 STEP”，或者在“文件”、邮件、隔空投送等处选中 .step / .stp 文件，用分享菜单或“打开方式”选 STL2STP。正在转换时传来的文件，会在转换完成后打开。<br>单指旋转，双指缩放和移动；点一下零件可以选中，看它的尺寸，也可以只显示它或隐藏它。<br>转换得到的 STEP 可以从完成页或转换记录打开，和原 STL 的尺寸对比。相差超过最长边的 0.1%（至少 0.01 mm）时会提示。以前版本的记录没有保存 STL 尺寸，只能查看。<br>这里显示的是用于查看的近似网格，曲面零件的尺寸前会标“≈”。 | Tap Open STEP File on the home page. Or choose a .step or .stp file in Files, Mail, AirDrop or another app and pick STL2STP in the share menu or under Open With. A file that comes during a conversion opens when the conversion has finished.<br>Drag to turn, use two fingers to zoom and move. Tap a part to select it, see its size, show only this part or hide it.<br>A converted STEP file can be opened from the result page or the history and compared with the size of the STL. You are told when they differ by more than 0.1% of the longest side (0.01 mm at least). Records of earlier versions do not have the STL size and can only be viewed.<br>What you see is a mesh made for viewing. Sizes of curved parts are marked with ≈. | screens/help_screen.dart（动态键） |
+| `help.viewer.body` | 在首页点“打开 STEP”，或者在“文件”、邮件、隔空投送等处选中 .step / .stp 文件，用分享菜单或“打开方式”选“STEP查看器”。正在转换时传来的文件，会在转换完成后打开。<br>单指旋转，双指缩放和移动；点一下零件可以选中，看它的尺寸，也可以只显示它或隐藏它。<br>转换得到的 STEP 可以从完成页或转换记录打开，和原 STL 的尺寸对比。相差超过最长边的 0.1%（至少 0.01 mm）时会提示。以前版本的记录没有保存 STL 尺寸，只能查看。<br>这里显示的是用于查看的近似网格，曲面零件的尺寸前会标“≈”。 | Tap Open STEP File on the home page. Or choose a .step or .stp file in Files, Mail, AirDrop or another app and pick STEP Viewer in the share menu or under Open With. A file that comes during a conversion opens when the conversion has finished.<br>Drag to turn, use two fingers to zoom and move. Tap a part to select it, see its size, show only this part or hide it.<br>A converted STEP file can be opened from the result page or the history and compared with the size of the STL. You are told when they differ by more than 0.1% of the longest side (0.01 mm at least). Records of earlier versions do not have the STL size and can only be viewed.<br>What you see is a mesh made for viewing. Sizes of curved parts are marked with ≈. | screens/help_screen.dart（动态键） |
 | `help.viewer.title` | 查看 STEP 文件 | Viewing STEP files | screens/help_screen.dart（动态键） |
 | `help.weld.body` | 有些软件导出 STL 时，本该是同一个点的顶点坐标差了极小的一点（例如球的极点），模型看起来是封闭的，实际上有肉眼看不见的缝，转出来就不是实体。<br>默认打开“合并重合顶点”：距离小于模型对角线百万分之一的顶点会被合成一个点，只处理缝隙边上的点，不会改动正常的薄壁和细小特征，也不会产生退化的三角形。完成页会提示“已自动修复”。<br>关掉后只合并坐标完全相同的点。 | Some programs export STL files where points that should be the same differ by a tiny amount (a sphere pole, for example). The model looks closed but has invisible gaps, so it does not become a solid.<br>Weld is on by default: vertices closer than one millionth of the model diagonal become one point. Only points on such gaps are touched; thin walls and small features are left alone and no degenerate triangles are created. The done screen then says the input was repaired.<br>Turn it off to join only identical coordinates. | screens/help_screen.dart（动态键） |
 | `help.weld.title` | 合并重合顶点 | Weld near-coincident vertices | screens/help_screen.dart（动态键） |
@@ -421,7 +421,7 @@
 | `step.views` | 视图 | Views | step/step_toolbar.dart |
 | `step.visible` | 正在显示 {x} / {y} 个零件 | Showing {x} of {y} parts | step/step_toolbar.dart |
 | `step.wrong_type` | 请选择 .step 或 .stp 文件 | Choose a .step or .stp file | step/incoming_files.dart, step/step_screen.dart |
-| `support.body` | 如果 STL2STP 对你有帮助，可以自愿支持开发。每次支持都是一次性购买，可再次支持，不会自动续费；它不会解锁任何功能，也不会改变转换额度。免费版可把单个文件转换为 STEP；IGES、批量转换和超过免费面数上限的大模型需要 Pro（一次性买断，与支持是两件事）。 | If STL2STP helps you, you may support its development. Each tip is a one-time purchase and may be repeated. It does not renew automatically, unlock features, or change conversion limits. The free version converts single files to STEP; IGES, batch conversion and models over the free face limit need Pro, a separate one-time purchase. | screens/support_screen.dart |
+| `support.body` | 如果“STEP查看器”对你有帮助，可以自愿支持开发。每次支持都是一次性购买，可再次支持，不会自动续费；它不会解锁任何功能，也不会改变转换额度。免费版可把单个文件转换为 STEP；IGES、批量转换和超过免费面数上限的大模型需要 Pro（一次性买断，与支持是两件事）。 | If STEP Viewer helps you, you may support its development. Each tip is a one-time purchase and may be repeated. It does not renew automatically, unlock features, or change conversion limits. The free version converts single files to STEP; IGES, batch conversion and models over the free face limit need Pro, a separate one-time purchase. | screens/support_screen.dart |
 | `support.button` | 支持 {price} | Tip {price} | screens/support_screen.dart |
 | `support.cancelled` | 已取消 | Cancelled | screens/support_screen.dart |
 | `support.failed` | 支持未完成：{msg} | The tip did not complete: {msg} | screens/support_screen.dart |
@@ -466,7 +466,7 @@
 | `x.open_path.hint` | /path/to/model.stl | /path/to/model.stl | screens/flow.dart |
 | `x.open_path.picker_failed` | 系统文件选择器不可用，请直接输入路径。 | The system file picker is unavailable. Type a path instead. | screens/flow.dart, step/step_screen.dart |
 | `x.open_path.title` | 输入 STL 文件路径 | Enter STL file path | screens/flow.dart |
-| `x.pro_name` | STL2STP Pro | STL2STP Pro | widgets/pro_card.dart |
+| `x.pro_name` | Pro | Pro | widgets/pro_card.dart |
 | `x.repaired` | 输入模型有瑕疵，已自动修复 | The input had defects and was repaired | screens/done_screen.dart |
 | `x.reset_purchase` | 重置购买状态（开发用） | Reset purchase (dev only) | screens/settings_screen.dart |
 | `x.sample` | 用示例模型试试 | Try a sample model | screens/home_screen.dart |
@@ -474,7 +474,7 @@
 | `x.saved_to` | 已保存：{name} | Saved: {name} | screens/flow.dart |
 | `x.share_failed` | 无法打开分享面板，请重试。 | Could not open the share sheet. Try again. | screens/batch_screen.dart, screens/flow.dart |
 | `x.share_unavailable` | 此平台不支持系统分享，文件路径已复制到剪贴板。 | Sharing is not supported here. The file path was copied. | screens/flow.dart |
-| `x.split.placeholder` | 在左边导入 STL，或从记录里分享 | Import an STL on the left, or share from the history | screens/home_screen.dart |
+| `x.split.placeholder` | 在左侧打开 STEP 或导入 STL，也可以从转换记录分享 | Open a STEP file or import an STL on the left, or share from the history | screens/home_screen.dart |
 | `x.verify_failed` | 校验未通过，建议换“更严格”方式再转一次 | Verification failed. Try the Stricter preset. | screens/done_screen.dart |
 | `x.weld` | 合并重合顶点 | Weld near-coincident vertices | screens/preview_screen.dart |
 | `x.weld.desc` | 把几乎重合（小于模型尺寸百万分之一）的顶点当成同一个点，修补导出软件留下的微小缝隙。关掉后只合并坐标完全相同的点。 | Treats vertices closer than one millionth of the model size as one point, closing microscopic gaps left by exporters. When off, only identical coordinates are joined. | screens/preview_screen.dart |

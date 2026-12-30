@@ -160,19 +160,8 @@ jobs:
           export API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/private_keys"
           python3 tool/ios/release_signing.py decode ASC_API_KEY_P8_BASE64 \
             "$API_PRIVATE_KEYS_DIR/AuthKey_$ASC_API_KEY_ID.p8"
-          status=0
-          out=$(xcrun altool --upload-app -f build/ios/ipa/*.ipa -t ios \
-            --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID" 2>&1) || status=$?
-          printf '%s\n' "$out"
-          # altool has reported failures with exit status 0.
-          if [ "$status" != 0 ] || grep -qE 'UPLOAD FAILED|ERROR ITMS|Failed to upload' <<<"$out"; then
-            echo "FAIL upload (altool exit $status)" >&2
-            exit 1
-          fi
-          grep -qE 'UPLOAD SUCCEEDED|No errors uploading' <<<"$out" || {
-            echo "FAIL altool did not report success" >&2
-            exit 1
-          }
+          # Again after an HTTP 5xx or a timeout, with the same file and up to 3 times.
+          python3 tool/ios/release_signing.py upload build/ios/ipa/*.ipa
       - name: Remove keychain, certificate, profile and API key
         if: always()
         run: tool/ios/ios_signing.sh cleanup

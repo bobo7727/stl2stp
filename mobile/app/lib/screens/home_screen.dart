@@ -32,7 +32,7 @@ const splitLeftWidth = 340.0;
 bool useSplitLayout(Size size) =>
     size.width >= splitMinWidth || (size.shortestSide >= 600 && size.width >= splitTabletWidth);
 
-/// Home (ui-spec §4.3): import card + recent conversions. On wide screens
+/// Home (ui-spec §4.3): open a STEP file, import an STL, recent conversions. On wide screens
 /// (iPad) a two-pane layout: home + full history on the left, preview /
 /// converting / result in a nested navigator on the right (§4.16).
 class HomeScreen extends StatelessWidget {
@@ -78,12 +78,9 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           const _StepNote(),
-          _ImportCard(onTap: () async {
-            final path = await pickStl(context);
-            if (path != null && context.mounted) await openModel(context, path);
-          }),
-          const SizedBox(height: 12),
           const _StepCard(),
+          const SizedBox(height: 12),
+          const _ImportCard(),
           const SizedBox(height: 12),
           const _BatchButton(),
           const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),
@@ -173,9 +170,9 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _ImportCard extends StatelessWidget {
-  const _ImportCard({required this.onTap});
-  final VoidCallback onTap;
+/// Opens a STEP file to look at it: what the app is for first. Free, without limits.
+class _StepCard extends StatelessWidget {
+  const _StepCard();
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -184,20 +181,20 @@ class _ImportCard extends StatelessWidget {
     // on the first screen.
     if (MediaQuery.sizeOf(context).height < 600) {
       return _RowCard(
-        cardKey: const Key('importCard'),
-        icon: Icons.file_download_outlined,
-        title: s.t('home.import'),
-        hint: s.t('home.import_hint'),
-        onTap: onTap,
+        cardKey: const Key('stepCard'),
+        icon: Icons.view_in_ar,
+        title: s.t('step.open'),
+        hint: s.t('step.open_hint'),
+        onTap: () => pickAndOpenStep(context),
       );
     }
     return Material(
       color: t.surface,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        key: const Key('importCard'),
+        key: const Key('stepCard'),
         borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
+        onTap: () => pickAndOpenStep(context),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
           decoration: BoxDecoration(
@@ -209,12 +206,15 @@ class _ImportCard extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.file_download_outlined, color: Colors.white, size: 30),
+              child: const Icon(Icons.view_in_ar, color: Colors.white, size: 32),
             ),
             const SizedBox(height: 12),
-            Text(s.t('home.import'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: t.label)),
+            Text(s.t('step.open'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: t.label)),
             const SizedBox(height: 4),
-            Text(s.t('home.import_hint'), style: TextStyle(fontSize: 13, color: t.label2)),
+            Text(s.t('step.open_hint'),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: t.label2)),
           ]),
         ),
       ),
@@ -222,18 +222,21 @@ class _ImportCard extends StatelessWidget {
   }
 }
 
-/// Opens a STEP file to look at it. Free, without limits.
-class _StepCard extends StatelessWidget {
-  const _StepCard();
+/// Imports an STL file to convert it.
+class _ImportCard extends StatelessWidget {
+  const _ImportCard();
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     return _RowCard(
-      cardKey: const Key('stepCard'),
-      icon: Icons.view_in_ar,
-      title: s.t('step.open'),
-      hint: s.t('step.open_hint'),
-      onTap: () => pickAndOpenStep(context),
+      cardKey: const Key('importCard'),
+      icon: Icons.file_download_outlined,
+      title: s.t('home.import'),
+      hint: s.t('home.import_hint'),
+      onTap: () async {
+        final path = await pickStl(context);
+        if (path != null && context.mounted) await openModel(context, path);
+      },
     );
   }
 }
@@ -401,12 +404,9 @@ class _SplitHome extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         const _StepNote(),
-        _ImportCard(onTap: () async {
-          final path = await pickStl(context);
-          if (path != null && context.mounted) await openModel(context, path);
-        }),
-        const SizedBox(height: 12),
         const _StepCard(),
+        const SizedBox(height: 12),
+        const _ImportCard(),
         const SizedBox(height: 12),
         const _BatchButton(),
         const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),

@@ -665,7 +665,7 @@ void main() {
       'Convert up to 50 files at once',
       'See what’s included',
       'Close and don’t show again',
-      'Import an STL on the left', // the right pane
+      'import an STL on the left', // the right pane
     ]) {
       expect(find.semantics.byPredicate((n) => n.label.contains(text) || n.tooltip.contains(text)), findsAtLeast(1),
           reason: text);

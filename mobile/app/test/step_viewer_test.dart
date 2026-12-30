@@ -670,6 +670,13 @@ void main() {
         expect(key('stepCard').hitTestable(), findsOneWidget);
         final texts = tester.widgetList<Text>(find.descendant(of: key('stepCard'), matching: find.byType(Text)));
         expect(texts.map((t) => t.data), ['Open STEP File', 'View .step and .stp models']);
+        // Viewing first, then converting.
+        expect(find.text('STEP Viewer'), findsOneWidget);
+        final cards = ['stepCard', 'importCard', 'batchButton'].map((k) => tester.getRect(key(k))).toList();
+        for (var i = 1; i < cards.length; i++) {
+          expect(cards[i].top, greaterThan(cards[i - 1].bottom));
+        }
+        expect(cards[0].height, greaterThan(cards[1].height));
       });
     }
   });

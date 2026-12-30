@@ -1,6 +1,6 @@
 {
-  "app.name": "STL2STP",
-  "app.tagline": "Convert STL to STEP or IGES, and view STEP models",
+  "app.name": "STEP Viewer",
+  "app.tagline": "View STEP models, and convert STL to STEP or IGES",
   "common.cancel": "Cancel",
   "common.done": "Done",
   "common.ok": "OK",
@@ -19,7 +19,7 @@
   "onboarding.2.step2": "Preview & convert: defaults just work",
   "onboarding.2.step3": "Share or save: send to your computer or Files",
   "onboarding.2.privacy": "Conversion runs on your device. Your models are not uploaded automatically.",
-  "home.title": "STL2STP",
+  "home.title": "STEP Viewer",
   "home.import": "Import STL File",
   "home.import_hint": "ASCII and binary STL supported",
   "home.other_ways": "How do I import an STL?",
@@ -172,7 +172,7 @@
   "licenses.occt.name": "Open CASCADE Technology (OCCT) 8.0.1",
   "licenses.occt.license": "GNU LGPL 2.1 with the Open CASCADE exception, version 1.0",
   "licenses.occt.notice": "This app uses the Open CASCADE Technology library (© Open CASCADE SAS). The library is distributed under the GNU Lesser General Public License (LGPL) version 2.1 with the Open CASCADE exception. This app uses the unmodified 8.0.1 source, linked statically.",
-  "licenses.core.name": "STL2STP and stl2stp-core",
+  "licenses.core.name": "STEP Viewer and stl2stp-core",
   "licenses.core.license": "Apache License 2.0",
   "a11y.viewer": "3D preview of {name}, rotatable and zoomable",
   "a11y.progress": "Conversion progress {pct}%"

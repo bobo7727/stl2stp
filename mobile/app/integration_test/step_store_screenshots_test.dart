@@ -49,11 +49,13 @@ void main() {
   // flutter_test reports as a leaked SemanticsHandle.
   binding.platformDispatcher.semanticsEnabledTestValue = false;
   final taken = <String>{};
+  // On the smallest iPhone with large text: only the home page, not for the store.
+  final homeOnly = enabled.readAsStringSync() == 'home';
 
   tearDownAll(() {
     final problems = [
       for (final f in binding.failureMethodsDetails) '${f.methodName}: ${f.details}',
-      if (taken.length != 10) 'only $taken',
+      if (taken.length != (homeOnly ? 4 : 10)) 'only $taken',
     ];
     // Renamed into place so the XCTest never reads half a file.
     File('$_dir/result.tmp')
@@ -120,7 +122,7 @@ void main() {
         'language': language,
         'themeMode': 'light',
         // Store pictures must not show prices (App Review Guideline 2.3.7).
-        for (final id in AppState.closableProCards) 'proCardClosed.$id': true,
+        if (!homeOnly) for (final id in AppState.closableProCards) 'proCardClosed.$id': true,
       });
       await S.preload();
       final prefs = await SharedPreferences.getInstance();
@@ -142,6 +144,13 @@ void main() {
 
       await tester.pumpWidget(Stl2StpApp(key: UniqueKey(), state: state));
       await until(tester, () => key('stepCard').evaluate().isNotEmpty, 'the home page');
+      if (homeOnly) {
+        await shot('home-top');
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -350));
+        await shot('home-below');
+        await tester.pumpWidget(const SizedBox());
+        return;
+      }
       unawaited(openStep(navigatorKey.currentContext!, assembly.path));
       final c = await viewer(tester);
       expect(c.parts, hasLength(12));

@@ -58,7 +58,7 @@ class LicensesScreen extends StatelessWidget {
               onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const LicenseTextScreen(title: appPackageName, load: loadAppLicenseText))),
+                      builder: (_) => LicenseTextScreen(title: s.t('app.name'), load: loadAppLicenseText))),
               child: Text(s.t('x.licenses.app_text')),
             ),
           ]),
@@ -71,7 +71,7 @@ class LicensesScreen extends StatelessWidget {
               key: const Key('allLicenses'),
               onPressed: () {
                 registerAppLicenses();
-                showLicensePage(context: context, applicationName: 'STL2STP');
+                showLicensePage(context: context, applicationName: s.t('app.name'));
               },
               child: Text(s.t('x.licenses.all')),
             ),
