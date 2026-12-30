@@ -80,7 +80,8 @@ class Runner:
 
 
 PIECES = [b"(", b")", b",", b";", b"=", b"#", b"'", b".", b"$", b"*", b"/*", b"*/", b"/*/", b"/**/", b"#1", b"#0", b"()", b"(())",
-          b"((#1))", b"ENDSEC;", b"DATA;", b"CARTESIAN_POINT", b"-", b"E", b"\\", b'"', b"!", b"&SCOPE", b"ENDSCOPE", b"/#1/", b"\0"]
+          b"((#1))", b"ENDSEC;", b"DATA;", b"CARTESIAN_POINT", b"-", b"E", b"\\", b'"', b"!", b"&SCOPE", b"ENDSCOPE", b"/#1/", b"\0",
+          b"''", b"'\t,", b"'a'b'", b"\\S\\'", b"ENDSTEP; /*", b"\\"]
 
 
 def mutate_all(run, bases, out, mutations, first=0):
@@ -297,6 +298,89 @@ def stacked_assembly(cube, levels, uses):
     return inside(cube, "\n".join(lines))
 
 
+def check_texts(run, out):
+    """Apostrophes, codes and comments: OCCT gets the names right, and no damage can hide behind them."""
+    cube = (out / "one_inch.step").read_bytes()
+    folder = out / "texts"
+    folder.mkdir(exist_ok=True)
+    name_field = re.compile(rb"= PRODUCT\('[^']*','[^']*'")
+    block = 1 << 18  # the core reads this much at a time
+
+    def named(text):
+        return name_field.sub(lambda _: b"= PRODUCT('1','" + text + b"'", cube, count=1)
+
+    def load(name, data):
+        path = folder / (name + ".step")
+        path.write_bytes(data)
+        return run.load(path, "--tree", timeout=30)
+
+    names = [
+        (b"plain", "plain"), (b"front (A'')", "front (A')"), (b"A'', B", "A', B"), (b"''", "'"), (b"''" b"''", "''"),
+        (b"it''s", "it's"), (b"''x''", "'x'"),
+        (b"Bob's part", "Bob's part"), (b"5' x 3' beam", "5' x 3' beam"), # not doubled, but written by some programs
+        (b"\\S\\'' 5", "\u00a7 5"), (b"\\S\\''", "\u00a7"), (b"\\S\\d''s", "\u00e4's"), (b"\\PE\\\\S\\''", "\u0407"),
+        (b"\\\\''x", "\\'x"), (b"C:\\''x", "C:\\'x"), (b"C:\\S''x", "C:\\S'x"), (b"C:\\X''x", "C:\\X'x"),
+        (b"\\X2\\00E9\\X0\\''s", "\u00e9's"), (b"\\X4\\0001F600\\X0\\''s", "\U0001f600's"), (b"\\X\\E9''s", "\u00e9's"),
+        ("\u87ba\u6813 \u00e9''s".encode("utf-8"), "\u87ba\u6813 \u00e9's"),
+        (b"/* no comment */", "/* no comment */"), (b"5' /x", "5' /x"), (b"it's/*x*/", "it's/*x*/"), (b"ENDSTEP; x", "ENDSTEP; x"),
+    ]
+    wrong = []
+    for i, (text, expected) in enumerate(names):
+        r = load("name_%d" % i, named(text))
+        found = [n["name"] for n in r["tree"] or ()]
+        if r["status"] != "ok" or r["triangles"] != 12 or found != [expected]:
+            wrong.append((text, expected, r["status"], found))
+    run.expect(not wrong, "%d names with apostrophes and codes: %s" % (len(names), wrong or "all right"))
+
+    # The same where one block of the file ends and the next starts, for every place it can be cut.
+    text = b"front (A'') \\S\\'' Bob's \\X2\\00E9\\X0\\"
+    wrong, cuts = [], 0
+    whole = named(text).replace(b"('1','" + text + b"'", b"('1',/* c */'" + text + b"' /**/", 1)
+    begin, end = whole.index(b"/* c */"), whole.index(b"/**/") + 6
+    start = whole.index(b"DATA;") + 5
+    for at in range(begin, end):
+        fill = block - at - len(b"/**/")
+        r = load("cut", whole[:start] + b"/*" + b"-" * fill + b"*/" + whole[start:])
+        cuts += 1
+        if r["status"] != "ok" or [n["name"] for n in r["tree"]] != ["front (A') \u00a7 Bob's \u00e9"]:
+            wrong.append((at - begin, r["status"], r["message"]))
+    run.expect(not wrong, "a block ends at each of %d places in and around a name: %s" % (cuts, wrong or "all right"))
+
+    # Statements that crash OCCT, hidden from a check that sees other texts or comments than OCCT.
+    start = cube.index(b"DATA;") + 5
+    bad = b"\n#90002=CARTESIAN_POINT('',((((1.,2.,3.));\n"
+    tricks = {
+        "in_the_open": (b"", b""),
+        "text_goes_on": (b"\n#90001=DESCRIPTIVE_REPRESENTATION_ITEM('a'b','');", b"#90003=DESCRIPTIVE_REPRESENTATION_ITEM('a'b','');"),
+        "end_of_line_word": (b"\nENDSTEP; /*", b"*/"),
+        "end_of_line_word_small": (b"\nendstep; /*", b"*/"),
+    }
+    for name, (before, after) in tricks.items():
+        r = load("hidden_" + name, cube[:start] + before + bad + after + cube[start:])
+        run.expect(r["status"] == "format", "damage %s -> %s: %s" % (name.replace("_", " "), r["status"], r["message"]))
+    wrong = []
+    for at in range(9):
+        fill = block - start - at - len(b"/**/") - 1
+        r = load("cut_word", cube[:start] + b"/*" + b"-" * fill + b"*/\nENDSTEP;" + cube[start:])
+        if r["status"] != "format":
+            wrong.append((at, r["status"]))
+    run.expect(not wrong, "ENDSTEP across two blocks: %s" % (wrong or "always refused"))
+    hidden = b"\n#90001=DESCRIPTIVE_REPRESENTATION_ITEM('a'');" + bad + b"#90003=DESCRIPTIVE_REPRESENTATION_ITEM('a'');\n"
+    r = load("doubled_at_the_end", cube[:start] + hidden + cube[start:])
+    # Two apostrophes do not end a text: the damage is part of the text now, for OCCT too.
+    run.expect(r["status"] not in BAD, "damage inside a text -> %s: %s" % (r["status"], r["message"]))
+
+    # The header is read by the same parser.
+    header = cube.index(b"HEADER;") + 7
+    for name, extra in (("deep", b"\nX(" + b"(" * 80000 + b")" * 80000 + b");\n"), ("open", b"\nX((1);\n"), ("rest", b"\nX(1)(2);\n")):
+        r = load("header_" + name, cube[:header] + extra + cube[header:])
+        run.expect(r["status"] == "format", "brackets in the header, %s -> %s" % (name, r["status"]))
+    r = load("small_letters", cube.replace(b"DATA;", b"data;", 1))
+    run.expect(r["status"] == "ok", "data; in small letters -> " + r["status"])
+    r = load("small_letters_bad", cube.replace(b"DATA;", b"data;" + bad, 1))
+    run.expect(r["status"] == "format", "damage after data; in small letters -> " + r["status"])
+
+
 def check_review(run, out):
     """Files that once crashed, never returned, or lost something without saying so."""
     cube = (out / "one_inch.step").read_text("latin-1")
@@ -327,6 +411,23 @@ def check_review(run, out):
     outside("external.step", "part in a damaged file")
     other.write_bytes(good)
     text = (out / "external.step").read_text("latin-1")
+    # A document beside a complete part is not a missing part, whatever its name.
+    for name in ("Manual", "drawing.dwg", "Drawing 1.2", "sheet.pdf"):
+        for kind in ("reference", "product"):
+            definition = re.search(r"#(\d+) = PRODUCT_DEFINITION\(", cube).group(1)
+            frame = re.search(r"PRODUCT_DEFINITION\('[^']*','[^']*',#\d+,#(\d+)\)", cube).group(1)
+            n = 90000
+            if kind == "reference":
+                extra = ("#%d = DOCUMENT_TYPE('');\n#%d = DOCUMENT_FILE('%s','',$,#%d,'',$);\n#%d = APPLIED_DOCUMENT_REFERENCE(#%d,'',(#%s));"
+                         % (n, n + 1, name, n, n + 2, n + 1, definition))
+            else:
+                extra = ("#%d = DOCUMENT_TYPE('');\n#%d = DOCUMENT_FILE('%s','',$,#%d,'',$);\n#%d = DOCUMENT('','',$,#%d);\n"
+                         "#%d = PRODUCT_DEFINITION_FORMATION('1','',#%s);\n#%d = DOCUMENT_PRODUCT_EQUIVALENCE('equivalence',$,#%d,#%d);\n"
+                         "#%d = PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS('1','',#%d,#%s,(#%d));\n"
+                         "#%d = APPLIED_DOCUMENT_REFERENCE(#%d,'',(#%s));"
+                         % (n, n + 1, name, n, n + 2, n, n + 3, re.search(r"#(\d+) = PRODUCT\(", cube).group(1), n + 4, n + 2, n + 3,
+                            n + 5, n + 3, frame, n + 1, n + 6, n + 2, definition))
+            expect("document_%s_%s" % (kind, name), inside(cube, extra), "ok", triangles=12, external_files_missing=0)
     (out / "external_self.step").write_text(text.replace(other.name, "external_self.step"), "latin-1")
     outside("external_self.step", "a file that names itself")
 
@@ -345,6 +446,14 @@ def check_review(run, out):
     expect("text_with_comment_marks", replace_once(cube, r"PRODUCT\('[^']*'", "PRODUCT('/* it''s (a) name; */'"), "ok", triangles=12)
     expect("no_data", cube.replace("DATA;", "DATE;", 1), "format")
     expect("comment_never_ends", cube.replace("DATA;", "DATA;/*", 1), "format")
+
+    # A colour by name, without the name
+    styled = re.sub(r"DRAUGHTING_PRE_DEFINED_COLOUR\('[a-z]*'\)", "DRAUGHTING_PRE_DEFINED_COLOUR()", small)
+    assert styled != small
+    for name, value in (("missing", ""), ("null", "$"), ("number", "1.")):
+        r = load("colour_" + name, styled.replace("COLOUR()", "COLOUR(%s)" % value))
+        run.expect(r["status"] == "partial" and r["colors_missing"] == 1 and r["parts"] == 5, "colour name %s -> %s" % (name, r["status"]))
+    expect("colour_red", styled.replace("COLOUR()", "COLOUR('red')"), "ok", parts=5)
 
     # Brackets
     head = cube[:cube.index("DATA;") + 5]
@@ -525,6 +634,7 @@ def main():
     if part in (None, "files"):
         check_files(run, out, arguments.cli)
         check_damage(run, out)
+        check_texts(run, out)
         check_review(run, out)
         check_control(run, out)
         if arguments.public:

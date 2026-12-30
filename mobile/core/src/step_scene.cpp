@@ -179,6 +179,156 @@ private:
     std::function<void(double)> report_;
 };
 
+// Writes STEP text in a form that leaves OCCT's scanner nothing to guess, one block after the other.
+// Its rules for texts and comments are not those of STEP: it ends a text at the first apostrophe before
+// a comma or bracket, also at one that is part of a name. What it then takes for data would never have
+// been checked. Here a comment becomes a space and an apostrophe inside a text \X\27, which OCCT turns
+// back into an apostrophe. Everything else in a text stays as it is.
+class Cleaner {
+public:
+    void add(const char* p, const char* const end, std::string& out) {
+        while (p != end) {
+            if (state_ == State::plain || (state_ == State::text && directive_.empty() && !shifted_)) {
+                const char* const start = p; // most of the file: nothing to do
+                if (state_ == State::plain) {
+                    while (p != end && *p != '\'' && *p != '/' && *p != '\t') { ++p; }
+                } else {
+                    while (p != end && *p != '\'' && *p != '\\') { ++p; }
+                }
+                out.append(start, p);
+                if (p == end) { return; }
+            }
+            one(*p++, out);
+        }
+    }
+    bool outside() const { return state_ == State::plain; }
+
+private:
+    enum class State { plain, slash, comment, star, text, quote };
+
+    void one(char c, std::string& out) {
+        switch (state_) {
+        case State::plain:
+            if (c == '/') {
+                state_ = State::slash;
+            } else {
+                if (c == '\'') { state_ = State::text; }
+                out += c == '\t' ? ' ' : c; // OCCT does not end a text before a tab
+            }
+            break;
+        case State::slash:
+            if (c == '*') {
+                state_ = State::comment;
+            } else if (after_text_) {
+                after_text_ = false;
+                go_on(out);
+                text('/', out);
+                one(c, out);
+            } else { // was no comment
+                out += '/';
+                state_ = State::plain;
+                one(c, out);
+            }
+            break;
+        case State::comment:
+            if (c == '*') { state_ = State::star; }
+            break;
+        case State::star:
+            if (c == '/') {
+                (after_text_ ? gap_ : out) += ' ';
+                state_ = after_text_ ? State::quote : State::plain;
+                after_text_ = false;
+            } else if (c != '*') { state_ = State::comment; }
+            break;
+        case State::text:
+            if (c == '\'') {
+                state_ = State::quote;
+            } else { text(c, out); }
+            break;
+        case State::quote: // an apostrophe: the end of the text, or part of it?
+            if (c == '\'' && gap_.empty()) {
+                state_ = State::text;
+                apostrophe(out);
+            } else if (c == ',' || c == ')') {
+                state_ = State::plain;
+                out += directive_;
+                out += '\'';
+                if (!gap_.empty()) { out += ' '; }
+                out += c;
+                directive_.clear();
+                gap_.clear();
+                shifted_ = false;
+            } else if ((c == ' ' || c == '\t' || c == '\r' || c == '\n') && gap_.size() < 4096) {
+                gap_ += c;
+            } else if (c == '/') { // a comment before the comma?
+                after_text_ = true;
+                state_ = State::slash;
+            } else {
+                go_on(out);
+                one(c, out);
+            }
+            break;
+        }
+    }
+
+    // Some programs do not double an apostrophe: 'Bob's part'
+    void go_on(std::string& out) {
+        state_ = State::text;
+        apostrophe(out);
+        for (const char blank : gap_) { text(blank, out); }
+        gap_.clear();
+    }
+
+    // Follows the codes that start with a backslash, because an apostrophe can be part of one.
+    void text(char c, std::string& out) {
+        if (shifted_) { // the character that \S\ is about
+            shifted_ = false;
+            out += c;
+            return;
+        }
+        if (directive_.empty() && c != '\\') {
+            out += c;
+            return;
+        }
+        directive_ += c;
+        const std::size_t size = directive_.size();
+        const char kind = size > 1 ? directive_[1] : 0;
+        const bool open = size == 1 || (size == 2 && (kind == 'S' || kind == 'N' || kind == 'T' || kind == 'X' || kind == 'P')) ||
+                          (size == 3 && ((kind == 'P' && c != '\\') || (kind == 'X' && (c == '0' || c == '2' || c == '4'))));
+        if (open) { return; }
+        shifted_ = size == 3 && kind == 'S' && c == '\\';
+        const bool complete = c == '\\' && (size == 2 || size == 4 || (size == 3 && kind != 'P'));
+        if (complete || c != '\\') {
+            out += directive_;
+            directive_.clear();
+        } else { // no code after all, but the last backslash may start one
+            directive_.pop_back();
+            out += directive_;
+            directive_ = c;
+        }
+    }
+
+    void apostrophe(std::string& out) {
+        if (shifted_) { // \S\' is the character 0x27 + 0x80; OCCT sets that bit itself, so it may be set already
+            shifted_ = false;
+            out += "\xC2\xA7";
+            return;
+        }
+        if (!directive_.empty()) { // a lone backslash: double it, or it would take the next one
+            out += '\\';
+            out += directive_;
+            directive_.clear();
+        }
+        out += "\\X\\27";
+    }
+
+    State state_ = State::plain;
+    std::string gap_;       // blanks after the apostrophe
+    bool after_text_ = false; // the comment, if it is one, follows an apostrophe
+    std::string directive_; // the start of what may be a code, not written yet
+    bool shifted_ = false;
+};
+
 // OCCT's parser has no progress or cancel, but it reads a stream: end the stream to stop it.
 class StepBuffer : public std::streambuf {
 public:
@@ -190,18 +340,26 @@ public:
         file_.open(file, std::ios::in | std::ios::binary);
     }
     bool is_open() const { return file_.is_open(); }
+    // False inside a text or comment, which is damage at the end of the file.
+    bool between_texts() const { return cleaner_.outside(); }
 protected:
     int_type underflow() override {
         stop_.alive();
         if (stop_.stopped()) { return traits_type::eof(); }
-        const auto count = file_.sgetn(block_.data(), static_cast<std::streamsize>(block_.size()));
-        if (count <= 0) { return traits_type::eof(); }
-        read_ += static_cast<double>(count);
-        report_(std::min(1.0, read_ / std::max(1.0, size_)));
-        setg(block_.data(), block_.data(), block_.data() + count);
-        return traits_type::to_int_type(block_[0]);
+        do {
+            const auto count = file_.sgetn(block_.data(), static_cast<std::streamsize>(block_.size()));
+            if (count <= 0) { return traits_type::eof(); }
+            read_ += static_cast<double>(count);
+            report_(std::min(1.0, read_ / std::max(1.0, size_)));
+            clean_.clear();
+            cleaner_.add(block_.data(), block_.data() + count, clean_);
+        } while (clean_.empty()); // nothing but a comment
+        setg(&clean_[0], &clean_[0], &clean_[0] + clean_.size());
+        return traits_type::to_int_type(clean_[0]);
     }
 private:
+    Cleaner cleaner_;
+    std::string clean_;
     Stop& stop_;
     std::function<void(double)> report_;
     std::filebuf file_;
@@ -244,77 +402,64 @@ std::string precheck(const std::string& path, const Options& options) {
 
 // OCCT's parser guesses its way through broken statements and can crash on what it guessed.
 // Real files, however large, have well-formed statements: #1=NAME(...); with balanced brackets.
-// OCCT must see the same comments and texts as this, or damage could hide in the difference.
+// It reads what OCCT will read (see Cleaner), so that no damage can hide in a text or comment.
 void check_syntax(const std::string& path, Stop& stop, std::function<void(double)> report) {
     constexpr int max_depth = 100; // OCCT calls itself for each level; real files have less than ten
     StepBuffer buffer(path, stop, std::move(report));
     std::istream input(&buffer);
     std::vector<char> block(1 << 18);
     int depth = 0;
-    bool text = false, comment = false, data = false, equals = false;
-    char before = 0; // previous character; 0 where it cannot start or end a comment
-    char last = 0;   // previous character that is not a space or comment
-    std::string word;
+    bool text = false, data = false, equals = false;
+    char last = 0;      // previous character that is not a space
+    std::string word;   // the start of the statement, for messages
+    unsigned tail = 0;  // the last four characters without a space between them, capital letters
+    std::size_t end_step = 0; // how much of ENDSTEP has been read
     const auto damaged = [&] {
         throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged near " + (word.empty() ? "the start" : word));
     };
-    // One character outside texts and comments.
+    // One character outside texts.
     const auto take = [&](char c) {
         if (static_cast<unsigned char>(c) <= ' ') {
             if (data && last == '#') { damaged(); }
+            tail = 0;
+            end_step = 0;
             return;
         }
         const char previous = last;
         last = c;
-        if (!data) { // header, up to the word DATA
-            if (c == ';') {
-                data = word == "DATA";
-                word.clear();
-            } else if (word.size() < 8) { word += c; }
-            return;
-        }
-        if (previous == '#' && !(c >= '0' && c <= '9')) { damaged(); }
+        const char capital = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        // OCCT skips the rest of the line after this word, and no file needs it.
+        constexpr char forbidden[] = "ENDSTEP";
+        end_step = capital == forbidden[end_step] ? end_step + 1 : (capital == 'E' ? 1 : 0);
+        if (end_step == sizeof(forbidden) - 1) { damaged(); }
+        if (data && previous == '#' && !(c >= '0' && c <= '9')) { damaged(); }
         if (c == '(') {
             if (previous == ')' || ++depth > max_depth) { damaged(); }
         } else if (c == ')') {
             if (--depth < 0) { damaged(); }
-        } else if (c == '=') {
+        } else if (c == '=' && data) {
             if (depth != 0 || equals) { damaged(); }
             equals = true;
         } else if (c == ';') {
             if (depth != 0) { damaged(); }
+            data = data || tail == (unsigned('D') << 24 | unsigned('A') << 16 | unsigned('T') << 8 | unsigned('A'));
             equals = false;
             word.clear();
-        } else if (equals && depth == 0 && previous == ')') { damaged(); // something after the last bracket
+        } else if ((equals || !data) && depth == 0 && previous == ')') { damaged(); // something after the last bracket
         } else if (!equals && word.size() < 24) { word += c; }
+        tail = tail << 8 | static_cast<unsigned char>(capital);
     };
     while (input.read(block.data(), static_cast<std::streamsize>(block.size())), input.gcount() > 0) {
         const char* const end = block.data() + input.gcount();
         for (const char* p = block.data(); p != end; ++p) {
-            const char c = *p, previous = before;
-            before = c;
-            if (comment) {
-                if (previous == '*' && c == '/') {
-                    comment = false;
-                    before = 0;
-                }
-            } else if (text) {
-                text = c != '\'';
-            } else if (previous == '/' && c == '*') {
-                if (data && last == '#') { damaged(); }
-                comment = true;
-                before = 0; // the star of the start is not the star of the end
-            } else {
-                if (previous == '/') { take(previous); } // was not a comment after all
-                if (c == '\'') {
-                    text = true;
-                    take(c);
-                } else if (c != '/') { take(c); }
-            }
+            if (*p == '\'') {
+                if (!text) { take(*p); }
+                text = !text;
+            } else if (!text) { take(*p); }
         }
     }
     stop.check();
-    if (text || comment) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged: a text or comment has no end"); }
+    if (!buffer.between_texts()) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged: a text or comment has no end"); }
     if (!data) { throw Error(STL2STP_ERROR_FORMAT, "The file has no STEP data"); }
 }
 
@@ -1052,13 +1197,14 @@ std::unordered_set<const TopoDS_TShape*> find_lost(STEPCAFControl_Reader& reader
 // Knows whether the load that is using OCCT was told to stop, and since when.
 class ExchangeHolder {
 public:
-    explicit ExchangeHolder(const Scene& scene) { holder() = &scene; }
+    explicit ExchangeHolder(const Scene& scene) : scene_(&scene) { holder() = &scene; }
     ~ExchangeHolder() { release(); }
     ExchangeHolder(const ExchangeHolder&) = delete;
     ExchangeHolder& operator=(const ExchangeHolder&) = delete;
+    // The second time, the mark may already belong to the next load.
     void release() const {
-        holder() = nullptr;
-        since() = 0;
+        const Scene* mine = scene_;
+        if (holder().compare_exchange_strong(mine, nullptr)) { since() = 0; }
     }
     static void cancelled(const Scene& scene) {
         if (holder() != &scene) { return; }
@@ -1070,6 +1216,7 @@ public:
         return start != 0 && now() - start > 20000;
     }
 private:
+    const Scene* scene_;
     static std::int64_t now() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count() + 1;
     }

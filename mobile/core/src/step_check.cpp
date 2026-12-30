@@ -9,7 +9,10 @@
 #include <StepBasic_ConversionBasedUnit.hxx>
 #include <StepBasic_Document.hxx>
 #include <StepBasic_DocumentFile.hxx>
+#include <StepBasic_DocumentProductAssociation.hxx>
 #include <StepBasic_NamedUnit.hxx>
+#include <StepBasic_ProductDefinitionFormation.hxx>
+#include <StepBasic_ProductOrFormationOrDefinition.hxx>
 #include <StepBasic_ProductDefinition.hxx>
 #include <StepBasic_ProductDefinitionWithAssociatedDocuments.hxx>
 #include <StepData_StepModel.hxx>
@@ -94,6 +97,8 @@
 #include <StepVisual_DraughtingCallout.hxx>
 #include <StepVisual_Invisibility.hxx>
 #include <StepVisual_PresentationStyleAssignment.hxx>
+#include <StepVisual_PreDefinedColour.hxx>
+#include <StepVisual_PreDefinedItem.hxx>
 #include <StepVisual_StyledItem.hxx>
 #include <StepVisual_SurfaceSideStyle.hxx>
 #include <StepVisual_SurfaceStyleUsage.hxx>
@@ -108,6 +113,7 @@
 #include <cmath>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace step_scene {
@@ -580,6 +586,68 @@ void count_uses(const Handle<Interface_InterfaceModel>& model, CheckResult& resu
     result.assembly_uses = std::max(products.most(), mapped.most());
 }
 
+using Shape = Handle<StepRepr_Representation>;
+
+struct ShapeLinks {
+    // Representations that belong together: a part and its bodies are often tied by a plain relation.
+    std::unordered_map<const Standard_Transient*, std::vector<Shape>> tied;
+    std::vector<std::pair<Handle<Standard_Transient>, Shape>> roots; // products with their representation
+    std::vector<Shape> all;
+};
+
+ShapeLinks shape_links(const Handle<Interface_InterfaceModel>& model) {
+    ShapeLinks result;
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const Handle<Standard_Transient> entity = model->Value(i);
+        if (const auto shape = as<StepShape_ShapeRepresentation>(entity)) {
+            result.all.push_back(shape);
+        } else if (const auto relation = as<StepRepr_ShapeRepresentationRelationship>(entity)) {
+            if (relation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation))) { continue; }
+            const auto first = relation->Rep1(), second = relation->Rep2();
+            if (first.IsNull() || second.IsNull()) { continue; }
+            result.tied[first.get()].push_back(second);
+            result.tied[second.get()].push_back(first);
+        } else if (const auto use = as<StepShape_ShapeDefinitionRepresentation>(entity)) {
+            const auto definition = as<StepRepr_PropertyDefinition>(use->Definition().Value());
+            if (definition.IsNull() || use->UsedRepresentation().IsNull()) { continue; }
+            const auto product = as<StepBasic_ProductDefinition>(definition->Definition().Value());
+            if (!product.IsNull()) { result.roots.emplace_back(product, use->UsedRepresentation()); }
+        }
+    }
+    return result;
+}
+
+// Parts without a shape of their own in this file. A file that is named beside a complete part only
+// documents it, whatever its name is.
+std::unordered_set<const Standard_Transient*> empty_parts(const Handle<Interface_InterfaceModel>& model) {
+    std::unordered_set<const Standard_Transient*> parts, filled;
+    ShapeLinks links = shape_links(model);
+    for (const auto& root : links.roots) {
+        parts.insert(root.first.get());
+        std::vector<Shape> open{root.second};
+        std::unordered_set<const Standard_Transient*> seen{root.second.get()};
+        while (!open.empty() && !filled.count(root.first.get())) {
+            const Shape shape = open.back();
+            open.pop_back();
+            for (const auto& other : links.tied[shape.get()]) {
+                if (seen.insert(other.get()).second) { open.push_back(other); }
+            }
+            for (int i = 1; !shape->Items().IsNull() && i <= shape->NbItems(); ++i) {
+                const auto item = shape->ItemsValue(i);
+                if (!item.IsNull() && !item->IsKind(STANDARD_TYPE(StepGeom_Placement))) { filled.insert(root.first.get()); }
+            }
+        }
+    }
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const auto use = as<StepRepr_NextAssemblyUsageOccurrence>(model->Value(i));
+        if (use.IsNull()) { continue; }
+        if (!use->RelatedProductDefinition().IsNull()) { parts.insert(use->RelatedProductDefinition().get()); }
+        if (!use->RelatingProductDefinition().IsNull()) { filled.insert(use->RelatingProductDefinition().get()); }
+    }
+    for (const auto part : filled) { parts.erase(part); }
+    return parts;
+}
+
 // Files that only document the part do not belong in the picture.
 bool may_hold_geometry(const Handle<TCollection_HAsciiString>& file) {
     if (file.IsNull() || file->IsEmpty()) { return false; }
@@ -620,18 +688,39 @@ std::set<std::string> cut_external_files(const Handle<Interface_InterfaceModel>&
             if (!file.IsNull()) { file_names[file.get()] = named->AssignedId()->ToCString(); }
         }
     }
+    const auto empty = empty_parts(model);
+    // A file can hang on the part through a product of its own: reference, document, product, file.
+    std::unordered_map<const Standard_Transient*, bool> wanted; // such a document: for an empty part?
+    std::unordered_map<const Standard_Transient*, bool> wanted_product;
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const auto reference = as<StepAP214_AppliedDocumentReference>(model->Value(i));
+        if (reference.IsNull() || reference->AssignedDocument().IsNull() || reference->Items().IsNull()) { continue; }
+        bool& needed = wanted[reference->AssignedDocument().get()];
+        for (int k = 1; k <= reference->NbItems(); ++k) { needed = needed || empty.count(reference->ItemsValue(k).Value().get()); }
+    }
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const auto same = as<StepBasic_DocumentProductAssociation>(model->Value(i));
+        const auto known = same.IsNull() ? wanted.end() : wanted.find(same->RelatingDocument().get());
+        if (known == wanted.end() || same->RelatedProduct().Value().IsNull()) { continue; }
+        bool& needed = wanted_product[same->RelatedProduct().Value().get()];
+        needed = needed || known->second;
+    }
     for (int i = 1; i <= model->NbEntities(); ++i) {
         const Handle<Standard_Transient> entity = model->Value(i);
         if (const auto reference = as<StepAP214_AppliedDocumentReference>(entity)) {
             bool shape = false; // the reference stands for a part
             for (int k = 1; !reference->Items().IsNull() && k <= reference->NbItems(); ++k) {
-                shape = shape || !as<StepBasic_ProductDefinition>(reference->ItemsValue(k).Value()).IsNull();
+                shape = shape || empty.count(reference->ItemsValue(k).Value().get()) != 0;
             }
             if (shape && !as<StepBasic_DocumentFile>(reference->AssignedDocument()).IsNull()) { add(reference->AssignedDocument()); }
             reference->SetAssignedDocument({});
             reference->SetItems({});
         } else if (const auto product = as<StepBasic_ProductDefinitionWithAssociatedDocuments>(entity)) {
-            for (int k = 1; k <= product->NbDocIds(); ++k) { add(product->DocIdsValue(k)); }
+            auto known = wanted_product.find(product.get());
+            if (known == wanted_product.end()) { known = wanted_product.find(product->Formation().get()); }
+            // Without a link nobody knows whose file it is; it matters only if something is missing.
+            const bool needed = empty.count(product.get()) || (known == wanted_product.end() ? !empty.empty() : known->second);
+            for (int k = 1; needed && k <= product->NbDocIds(); ++k) { add(product->DocIdsValue(k)); }
             product->SetDocIds({});
         }
     }
@@ -752,6 +841,9 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
                 style->SetStyles(new NCollection_HArray1<Handle<StepVisual_PresentationStyleAssignment>>());
                 result.styles_dropped = true;
             }
+        } else if (const auto color = as<StepVisual_PreDefinedColour>(entity)) {
+            const auto item = color->GetPreDefinedItem(); // OCCT compares its name with red, green, ...
+            if (item.IsNull() || item->Name().IsNull()) { result.colors_damaged = true; }
         } else if (const auto hidden = as<StepVisual_Invisibility>(entity)) {
             if (hidden->InvisibleItems().IsNull()) { result.colors_damaged = true; } // read together with the colours
         }
@@ -760,30 +852,11 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
 }
 
 std::vector<PartFaces> expected_faces(const Handle<Interface_InterfaceModel>& model) {
-    using Shape = Handle<StepRepr_Representation>;
-    // Representations that belong together: a part and its bodies are often tied by a plain relation.
-    std::unordered_map<const Standard_Transient*, std::vector<Shape>> tied;
-    std::vector<std::pair<Handle<Standard_Transient>, Shape>> roots;
-    std::vector<Shape> all;
-    for (int i = 1; i <= model->NbEntities(); ++i) {
-        const Handle<Standard_Transient> entity = model->Value(i);
-        if (const auto shape = as<StepShape_ShapeRepresentation>(entity)) {
-            all.push_back(shape);
-        } else if (const auto relation = as<StepRepr_ShapeRepresentationRelationship>(entity)) {
-            if (relation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation))) { continue; }
-            const auto first = relation->Rep1(), second = relation->Rep2();
-            if (first.IsNull() || second.IsNull()) { continue; }
-            tied[first.get()].push_back(second);
-            tied[second.get()].push_back(first);
-        } else if (const auto use = as<StepShape_ShapeDefinitionRepresentation>(entity)) {
-            const auto definition = as<StepRepr_PropertyDefinition>(use->Definition().Value());
-            if (definition.IsNull() || use->UsedRepresentation().IsNull()) { continue; }
-            const auto product = as<StepBasic_ProductDefinition>(definition->Definition().Value());
-            if (!product.IsNull()) { roots.emplace_back(product, use->UsedRepresentation()); }
-        }
-    }
+    ShapeLinks links = shape_links(model);
+    auto& tied = links.tied;
+    auto& roots = links.roots;
     if (roots.empty()) { // a bare model without product data
-        for (const auto& shape : all) { roots.emplace_back(Handle<Standard_Transient>(), shape); }
+        for (const auto& shape : links.all) { roots.emplace_back(Handle<Standard_Transient>(), shape); }
     }
     std::vector<PartFaces> result;
     std::set<const Standard_Transient*> counted; // faces used by two parts count once

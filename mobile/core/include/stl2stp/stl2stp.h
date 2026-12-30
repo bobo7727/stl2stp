@@ -193,7 +193,7 @@ typedef struct stl2stp_scene_info {
     uint32_t parts_ready;
     uint32_t parts_failed;
     uint32_t parts_without_surfaces; /* only curves or points; not in the nodes, not counted as missing */
-    uint32_t external_files_missing; /* other files with parts of this one; they are never opened */
+    uint32_t external_files_missing; /* other files with the shape of parts that have none here; never opened */
     uint64_t faces;            /* CAD faces in the file */
     uint64_t faces_missing;    /* damaged, or impossible to convert or mesh; repeated parts count once */
     uint64_t triangles;        /* in memory, repeated parts count once */
