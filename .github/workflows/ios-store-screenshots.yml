@@ -2,10 +2,18 @@
 # free standard macOS runner (public repository). The same job as the Codemagic
 # workflow ios-store-screenshots: simulator only, no signing, no upload to Apple,
 # no secrets. Manual.
+#
+# With check = core-size it does something else instead: builds the core for a device and
+# an unsigned app, and prints how much the STEP viewer functions add to the app.
 name: iOS store screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        type: choice
+        options: [screenshots, core-size]
+        default: screenshots
 
 permissions:
   contents: read
@@ -16,6 +24,7 @@ concurrency:
 
 jobs:
   screenshots:
+    if: inputs.check != 'core-size'
     runs-on: macos-26 # standard Apple silicon runner; never -large / -xlarge
     timeout-minutes: 180
     env:
@@ -81,3 +90,101 @@ jobs:
           path: mobile/app/build/store-screenshots
           if-no-files-found: warn
           retention-days: 14
+
+  core-size:
+    if: inputs.check == 'core-size'
+    runs-on: macos-26 # standard Apple silicon runner; never -large / -xlarge
+    timeout-minutes: 150
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      FLUTTER_VERSION: 3.38.7
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile/app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >>"$GITHUB_PATH"
+
+      - name: Record toolchain and check scripts
+        run: |
+          for tool in cmake ninja; do command -v "$tool" >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"; done
+          git log -1 --format="Build commit: %H %s"
+          xcodebuild -version
+          python3 tool/ios/core_symbols.py
+          python3 tool/ios/test_build_ios_core.py
+          python3 tool/ios/test_check_ios_binary.py
+          flutter precache --ios
+          flutter pub get --enforce-lockfile
+
+      # Our sources first: a compile error must not cost an OCCT build. OCCT's own headers are
+      # collected by its configure step, which takes a minute.
+      - name: Compile the core sources for a device
+        run: |
+          deps="$HOME/stl2stp-ios-deps"; mkdir -p "$deps"
+          curl -fsSL --retry 3 -o "$deps/V8.0.1.tar.gz" https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8.0.1.tar.gz
+          echo "6297cc55a1720523a437c54d07dc16b9da8c5f5ab5800da3c6ebded568d53c18  $deps/V8.0.1.tar.gz" | shasum -a 256 -c -
+          tar xzf "$deps/V8.0.1.tar.gz" -C "$deps"
+          mkdir "$RUNNER_TEMP/headers"
+          find "$deps/OCCT-8.0.1/src" \( -name '*.hxx' -o -name '*.lxx' -o -name '*.gxx' -o -name '*.pxx' -o -name '*.h' \) \
+            -exec ln -sf {} "$RUNNER_TEMP/headers/" \;
+          sed -e 's/@OCC_VERSION_MAJOR@/8/; s/@OCC_VERSION_MINOR@/0/; s/@OCC_VERSION_MAINTENANCE@/1/; s/@SET_OCC_VERSION_DEVELOPMENT@//' \
+            "$deps/OCCT-8.0.1/adm/templates/Standard_Version.hxx.in" >"$RUNNER_TEMP/headers/Standard_Version.hxx"
+          for file in ../core/src/{mesh,simplify,weld,exchange,step_check,step_scene}.cpp; do
+            xcrun --sdk iphoneos clang++ -std=c++17 -target arm64-apple-ios15.0 -Wall -Wextra -fsyntax-only \
+              -I../core/include -I../core/src -isystem "$RUNNER_TEMP/headers" "$file"
+          done
+
+      - name: Restore OCCT 8.0.1 (device)
+        id: device
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphoneos
+          key: occt-8.0.1-ios-arm64-xcode26.6-${{ hashFiles('mobile/app/tool/ios/build_ios_core.sh') }}
+      - name: Restore OCCT 8.0.1 (simulator)
+        id: simulator
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphonesimulator
+          key: occt-8.0.1-iossim-arm64-xcode26.6-${{ hashFiles('mobile/app/tool/ios/build_ios_core.sh') }}
+
+      - name: Build OCCT and the real core (device and simulator), check the C API symbols
+        run: REUSE_OCCT=1 SIM_ARCHS=arm64 bash tool/ios/build_ios_core.sh
+
+      - name: Save OCCT 8.0.1 (device)
+        if: steps.device.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphoneos
+          key: ${{ steps.device.outputs.cache-primary-key }}
+      - name: Save OCCT 8.0.1 (simulator)
+        if: steps.simulator.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/stl2stp-ios-deps/occt-iphonesimulator
+          key: ${{ steps.simulator.outputs.cache-primary-key }}
+
+      - name: Build the unsigned app with and without the viewer functions
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          measure() { # label
+            flutter build ios --release --no-codesign --no-pub
+            cp "$app/Runner" "$RUNNER_TEMP/Runner-$1"
+            strip -x "$RUNNER_TEMP/Runner-$1"
+            zip -qr9 "$RUNNER_TEMP/app-$1.zip" "$app"
+            zip -q9 "$RUNNER_TEMP/runner-$1.zip" "$RUNNER_TEMP/Runner-$1"
+            echo "$1: executable $(stat -f %z "$RUNNER_TEMP/Runner-$1") bytes, zipped $(stat -f %z "$RUNNER_TEMP/runner-$1.zip"); zipped app $(stat -f %z "$RUNNER_TEMP/app-$1.zip")" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          measure with-viewer
+          python3 tool/ios/check_ios_binary.py "$app/Runner"
+          # Nothing else refers to these functions, so the linker drops them and what only they use.
+          sed -i '' -E 's/-Wl,-u,_stl2stp_(scene_[a-z_]+|default_scene_options)//g' ios/Flutter/Stl2StpCore.xcconfig
+          measure without-viewer
+          if nm -gjU "$app/Runner" | grep stl2stp_scene; then echo "The viewer was not removed" >&2; exit 1; fi

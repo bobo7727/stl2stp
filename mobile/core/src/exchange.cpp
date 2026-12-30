@@ -67,9 +67,10 @@
 #include <unordered_map>
 
 namespace stl2stp {
-namespace {
 
 std::timed_mutex exchange_mutex;
+
+namespace {
 
 struct Timestamp {
     std::string iso;

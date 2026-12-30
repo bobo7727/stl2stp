@@ -1,5 +1,6 @@
 #include "step_scene.hpp"
 
+#include "internal.hpp"
 #include "step_check.hpp"
 
 #include <BRepBndLib.hxx>
@@ -43,36 +44,34 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <fstream>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <mutex>
 #include <streambuf>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
 
+#include <pthread.h>
+
 #ifdef __APPLE__
+#include <TargetConditionals.h>
 #include <mach/mach.h>
+#if TARGET_OS_IPHONE
+#include <os/proc.h>
+#endif
 #else
 #include <unistd.h>
 #endif
 
 namespace step_scene {
 
-const char* status_name(Status status) {
-    switch (status) {
-    case Status::ok: return "ok";
-    case Status::argument: return "argument";
-    case Status::io: return "io";
-    case Status::format: return "not_step_or_corrupt";
-    case Status::truncated: return "truncated";
-    case Status::empty: return "no_geometry";
-    case Status::too_large: return "too_large";
-    case Status::memory: return "out_of_memory_budget";
-    case Status::cancelled: return "cancelled";
-    case Status::geometry: return "geometry";
-    }
-    return "unknown";
-}
+using stl2stp::Error;
+using Options = stl2stp_scene_options;
 
 std::uint64_t resident_bytes() {
 #ifdef __APPLE__
@@ -90,96 +89,143 @@ std::uint64_t resident_bytes() {
 #endif
 }
 
+// One stop reason shared by all threads: the first one wins.
+class Stop {
+public:
+    bool stopped() const { return reason_.load() != STL2STP_OK; }
+    void set(stl2stp_status status) {
+        stl2stp_status expected = STL2STP_OK;
+        reason_.compare_exchange_strong(expected, status);
+    }
+    void check() const {
+        switch (reason_.load()) {
+        case STL2STP_OK: return;
+        case STL2STP_ERROR_MEMORY: throw Error(STL2STP_ERROR_MEMORY, "The model needs more memory than this device allows");
+        case STL2STP_ERROR_TOO_LARGE: throw Error(STL2STP_ERROR_TOO_LARGE, "The model needs more triangles than the limit");
+        default: throw Error(reason_.load(), "Cancelled");
+        }
+    }
+    void alive() { ++activity_; }
+    std::uint64_t activity() const { return activity_.load(); }
+private:
+    std::atomic<stl2stp_status> reason_{STL2STP_OK};
+    std::atomic<std::uint64_t> activity_{0};
+};
+
+Scene::Scene() : stop(new Stop) { info.stage = STL2STP_SCENE_WAITING; }
+Scene::~Scene() = default;
+void Scene::cancel() { stop->set(STL2STP_ERROR_CANCELLED); }
+
+// The memory use at which loading stops; 0 = no limit.
+static std::uint64_t memory_limit(const Options& options) {
+    if (options.max_memory_bytes) { return options.max_memory_bytes; }
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    const std::uint64_t available = os_proc_available_memory();
+    if (available) { return resident_bytes() + available / 10 * 7; }
+#endif
+    return 0;
+}
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
 double since(Clock::time_point start) { return std::chrono::duration<double>(Clock::now() - start).count(); }
 
-// One stop reason shared by all threads: the first one wins.
-class Stop {
+// OCCT recurses deeply, and iOS gives a secondary thread only 512 KB of stack.
+class BigStackThread {
 public:
-    explicit Stop(const Options& options) : options_(options) {}
-    bool poll() {
-        if (reason_.load() != Status::ok) { return true; }
-        if (options_.cancelled && options_.cancelled()) { set(Status::cancelled); }
-        else if (options_.max_memory_bytes && resident_bytes() > options_.max_memory_bytes) { set(Status::memory); }
-        else if (options_.max_triangles && triangles.load() > options_.max_triangles) { set(Status::too_large); }
-        return reason_.load() != Status::ok;
+    explicit BigStackThread(std::function<void()> work) : work_(new std::function<void()>(std::move(work))) {
+        pthread_attr_t attributes;
+        pthread_attr_init(&attributes);
+        pthread_attr_setstacksize(&attributes, 8 << 20);
+        started_ = pthread_create(&thread_, &attributes, &BigStackThread::run, work_.get()) == 0;
+        pthread_attr_destroy(&attributes);
     }
-    bool stopped() const { return reason_.load() != Status::ok; }
-    void set(Status status) {
-        Status expected = Status::ok;
-        reason_.compare_exchange_strong(expected, status);
+    ~BigStackThread() { join(); }
+    BigStackThread(const BigStackThread&) = delete;
+    BigStackThread& operator=(const BigStackThread&) = delete;
+    bool started() const { return started_; }
+    void join() {
+        if (started_ && !joined_) { pthread_join(thread_, nullptr); }
+        joined_ = true;
     }
-    void check() {
-        poll();
-        switch (reason_.load()) {
-        case Status::ok: return;
-        case Status::memory: throw Error(Status::memory, "The model needs more memory than this device allows");
-        case Status::too_large:
-            throw Error(Status::too_large, "The model needs more than " + std::to_string(options_.max_triangles) + " triangles");
-        default: throw Error(reason_.load(), "Cancelled");
-        }
-    }
-    std::atomic<std::uint64_t> triangles{0};
 private:
-    const Options& options_;
-    std::atomic<Status> reason_{Status::ok};
+    static void* run(void* work) {
+        (*static_cast<std::function<void()>*>(work))();
+        return nullptr;
+    }
+    std::unique_ptr<std::function<void()>> work_;
+    pthread_t thread_{};
+    bool started_ = false, joined_ = false;
 };
 
-// Lets OCCT ask at its own safe points. Every thread has its own indicator.
+// Lets OCCT stop at its own safe points. Every thread has its own indicator.
 class Guard : public Message_ProgressIndicator {
 public:
-    explicit Guard(Stop& stop) : stop_(stop) {}
-    bool UserBreak() override { return (++calls_ % 16) == 1 ? stop_.poll() : stop_.stopped(); }
-    void Show(const Message_ProgressScope&, const bool) override {}
+    explicit Guard(Stop& stop, std::function<void(double)> report = {}) : stop_(stop), report_(std::move(report)) {}
+    bool UserBreak() override {
+        stop_.alive();
+        return stop_.stopped();
+    }
+    void Show(const Message_ProgressScope&, const bool) override {
+        if (report_) { report_(GetPosition()); }
+    }
 private:
     Stop& stop_;
-    unsigned calls_ = 0;
+    std::function<void(double)> report_;
 };
 
 // OCCT's parser has no progress or cancel, but it reads a stream: end the stream to stop it.
 class StepBuffer : public std::streambuf {
 public:
-    StepBuffer(const std::string& path, Stop& stop) : stop_(stop), block_(1 << 18) {
-        file_.open(path, std::ios::in | std::ios::binary);
+    StepBuffer(const std::string& path, Stop& stop, std::function<void(double)> report)
+        : stop_(stop), report_(std::move(report)), block_(1 << 18) {
+        const auto file = std::filesystem::u8path(path);
+        std::error_code ignored;
+        size_ = static_cast<double>(std::filesystem::file_size(file, ignored));
+        file_.open(file, std::ios::in | std::ios::binary);
     }
     bool is_open() const { return file_.is_open(); }
 protected:
     int_type underflow() override {
-        if (stop_.poll()) { return traits_type::eof(); }
+        stop_.alive();
+        if (stop_.stopped()) { return traits_type::eof(); }
         const auto count = file_.sgetn(block_.data(), static_cast<std::streamsize>(block_.size()));
         if (count <= 0) { return traits_type::eof(); }
+        read_ += static_cast<double>(count);
+        report_(std::min(1.0, read_ / std::max(1.0, size_)));
         setg(block_.data(), block_.data(), block_.data() + count);
         return traits_type::to_int_type(block_[0]);
     }
 private:
     Stop& stop_;
+    std::function<void(double)> report_;
     std::filebuf file_;
     std::vector<char> block_;
+    double size_ = 0, read_ = 0;
 };
 
 // Cheap checks before OCCT sees the file.
 std::string precheck(const std::string& path, const Options& options) {
-    std::ifstream input(path, std::ios::binary | std::ios::ate);
-    if (!input) { throw Error(Status::io, "Cannot open the file"); }
+    std::ifstream input(std::filesystem::u8path(path), std::ios::binary | std::ios::ate);
+    if (!input) { throw Error(STL2STP_ERROR_IO, "Cannot open the file"); }
     const auto size = static_cast<std::uint64_t>(input.tellg());
-    if (size == 0) { throw Error(Status::empty, "The file is empty"); }
+    if (size == 0) { throw Error(STL2STP_ERROR_EMPTY, "The file is empty"); }
     if (options.max_file_bytes && size > options.max_file_bytes) {
-        throw Error(Status::too_large, "The file is " + std::to_string(size / 1000000) + " MB; the limit is " +
+        throw Error(STL2STP_ERROR_TOO_LARGE, "The file is " + std::to_string(size / 1000000) + " MB; the limit is " +
                                            std::to_string(options.max_file_bytes / 1000000) + " MB");
     }
     std::string head(std::min<std::uint64_t>(size, 65536), '\0');
     input.seekg(0);
     input.read(&head[0], static_cast<std::streamsize>(head.size()));
-    if (head.substr(0, 2) == "PK") { throw Error(Status::format, "Compressed STEP (.stpZ/zip) is not supported yet"); }
-    if (head.find("ISO-10303-21") == std::string::npos) { throw Error(Status::format, "This is not a STEP file"); }
+    if (head.substr(0, 2) == "PK") { throw Error(STL2STP_ERROR_FORMAT, "Compressed STEP (.stpZ/zip) is not supported yet"); }
+    if (head.find("ISO-10303-21") == std::string::npos) { throw Error(STL2STP_ERROR_FORMAT, "This is not a STEP file"); }
     std::string tail(std::min<std::uint64_t>(size, 4096), '\0');
     input.seekg(static_cast<std::streamoff>(size - tail.size()));
     input.read(&tail[0], static_cast<std::streamsize>(tail.size()));
-    if (!input) { throw Error(Status::io, "Cannot read the file"); }
+    if (!input) { throw Error(STL2STP_ERROR_IO, "Cannot read the file"); }
     if (tail.find("END-ISO-10303-21") == std::string::npos) {
-        throw Error(Status::truncated, "The file is incomplete: its end marker is missing");
+        throw Error(STL2STP_ERROR_TRUNCATED, "The file is incomplete: its end marker is missing");
     }
     const auto schema = head.find("FILE_SCHEMA");
     if (schema == std::string::npos) { return ""; }
@@ -190,8 +236,8 @@ std::string precheck(const std::string& path, const Options& options) {
 
 // OCCT's parser guesses its way through broken statements and can crash on what it guessed.
 // Real files, however large, have well-formed statements: #1=NAME(...); with balanced brackets.
-void check_syntax(const std::string& path, Stop& stop) {
-    StepBuffer buffer(path, stop);
+void check_syntax(const std::string& path, Stop& stop, std::function<void(double)> report) {
+    StepBuffer buffer(path, stop, std::move(report));
     std::istream input(&buffer);
     std::vector<char> block(1 << 18);
     int depth = 0;
@@ -229,12 +275,12 @@ void check_syntax(const std::string& path, Stop& stop) {
                     equals = false;
                     word.clear();
                 } else if (!equals && word.size() < 24 && static_cast<unsigned char>(c) > ' ') { word += c; }
-                if (!good) { throw Error(Status::format, "The STEP data is damaged near " + (word.empty() ? "the start" : word)); }
+                if (!good) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged near " + (word.empty() ? "the start" : word)); }
             }
         }
     }
     stop.check();
-    if (text || comment) { throw Error(Status::format, "The STEP data is damaged: a text has no end"); }
+    if (text || comment) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged: a text has no end"); }
 }
 
 Color to_color(const Quantity_ColorRGBA& value) {
@@ -284,41 +330,46 @@ struct Piece {
     TopoDS_Shape shape;
     double deflection = 0;
     int weight = 0;
-    bool failed = false;
     std::uint64_t faces = 0, failed_faces = 0;
     Mesh mesh;
+    std::vector<Color> colors; // one per triangle; alpha 0 = use the instance colour
 };
 
 class Loader {
 public:
-    Loader(const Options& options, Scene& scene, Stop& stop) : options_(options), scene_(scene), stop_(stop) {}
+    Loader(const Options& options, Scene& scene, Clock::time_point start)
+        : options_(options), scene_(scene), stop_(*scene.stop), start_(start) {}
 
-    void run(const occ::handle<TDocStd_Document>& document) {
+    // Takes everything it needs out of the document.
+    void read(const occ::handle<TDocStd_Document>& document) {
         NCollection_Sequence<TDF_Label> roots;
         XCAFDoc_DocumentTool::ShapeTool(document->Main())->GetFreeShapes(roots);
         for (int i = 1; i <= roots.Length(); ++i) { visit(roots.Value(i), TopLoc_Location(), -1, Color{}, false, 0); }
-        if (parts_.empty()) { throw Error(Status::empty, "The file has no surfaces to display"); }
+        if (parts_.empty()) { throw Error(STL2STP_ERROR_EMPTY, "The file has no surfaces to display"); }
+    }
 
+    void mesh() {
         Bnd_Box box;
         for (const auto& part : parts_) { boxes_.push_back(rough_box(part)); }
-        for (std::size_t i = 0; i < scene_.nodes.size(); ++i) {
-            if (scene_.nodes[i].mesh >= 0) {
-                box.Add(boxes_[static_cast<std::size_t>(scene_.nodes[i].mesh)].Transformed(locations_[i].Transformation()));
+        for (std::size_t i = 0; i < nodes_.size(); ++i) {
+            if (nodes_[i].mesh >= 0) {
+                box.Add(boxes_[static_cast<std::size_t>(nodes_[i].mesh)].Transformed(locations_[i].Transformation()));
             }
         }
         const double diagonal = box.IsVoid() ? 0 : std::sqrt(box.SquareExtent());
         if (!std::isfinite(diagonal) || diagonal <= 0 || diagonal > 1e9) {
-            throw Error(Status::geometry, "The model has no usable size");
+            throw Error(STL2STP_ERROR_OCCT, "The model has no usable size");
         }
-        split(diagonal * options_.linear_ratio);
+        split(diagonal * options_.linear_deflection);
+        publish(box);
         process();
-        collect();
+        finish();
     }
 
 private:
     void visit(const TDF_Label& label, const TopLoc_Location& parent_location, int parent, Color color, bool has_color,
                int depth) {
-        if (depth > 200) { throw Error(Status::format, "The assembly is nested too deeply"); }
+        if (depth > 200) { throw Error(STL2STP_ERROR_FORMAT, "The assembly is nested too deeply"); }
         stop_.check();
         TDF_Label definition = label;
         TopLoc_Location location = parent_location;
@@ -341,8 +392,8 @@ private:
         if (has_color) { node.color = color; }
 
         if (XCAFDoc_ShapeTool::IsAssembly(definition)) {
-            const int index = static_cast<int>(scene_.nodes.size());
-            scene_.nodes.push_back(node);
+            const int index = static_cast<int>(nodes_.size());
+            nodes_.push_back(node);
             locations_.push_back(location);
             NCollection_Sequence<TDF_Label> children;
             XCAFDoc_ShapeTool::GetComponents(definition, children);
@@ -354,7 +405,7 @@ private:
         const TopoDS_Shape shape = XCAFDoc_ShapeTool::GetShape(definition);
         if (shape.IsNull()) { return; }
         if (!TopExp_Explorer(shape, TopAbs_FACE).More()) { // curves, points or annotation only
-            ++scene_.parts_without_faces;
+            ++parts_without_surfaces_;
             return;
         }
         const gp_Trsf transform = location.Transformation();
@@ -372,7 +423,7 @@ private:
             parts_.push_back(shape);
             colors_.push_back(face_colors(definition));
         }
-        scene_.nodes.push_back(node);
+        nodes_.push_back(node);
         locations_.push_back(location);
     }
 
@@ -447,31 +498,128 @@ private:
         std::stable_sort(pieces_.begin(), pieces_.end(), [](const Piece& a, const Piece& b) { return a.weight > b.weight; });
     }
 
+    // From here on other threads can read the nodes.
+    void publish(const Bnd_Box& box) {
+        by_part_.resize(parts_.size());
+        uses_.resize(parts_.size());
+        waiting_ = std::vector<std::atomic<std::size_t>>(parts_.size());
+        for (std::size_t i = 0; i < pieces_.size(); ++i) {
+            by_part_[pieces_[i].part].push_back(i);
+            ++waiting_[pieces_[i].part];
+            weight_ += static_cast<std::uint64_t>(pieces_[i].weight);
+            if (!curved_ && !all_flat(pieces_[i].shape)) { curved_ = true; }
+        }
+        for (const auto& node : nodes_) {
+            if (node.mesh >= 0) { ++uses_[static_cast<std::size_t>(node.mesh)]; }
+        }
+        const std::lock_guard<std::mutex> lock(scene_.mutex);
+        scene_.nodes = std::move(nodes_);
+        scene_.meshes.resize(parts_.size());
+        scene_.states.assign(parts_.size(), STL2STP_SCENE_PENDING);
+        scene_.mesh_faces.resize(parts_.size());
+        scene_.mesh_missing.resize(parts_.size());
+        auto& info = scene_.info;
+        info.stage = STL2STP_SCENE_MESHING;
+        info.nodes = static_cast<std::uint32_t>(scene_.nodes.size());
+        info.meshes = static_cast<std::uint32_t>(parts_.size());
+        for (const auto count : uses_) { info.parts += count; }
+        info.parts_without_surfaces = parts_without_surfaces_;
+        info.has_curved_faces = curved_ ? 1 : 0;
+        info.has_bounds = 1;
+        const gp_Pnt low = box.CornerMin(), high = box.CornerMax();
+        for (int axis = 0; axis < 3; ++axis) {
+            info.minimum[axis] = low.Coord(axis + 1);
+            info.maximum[axis] = high.Coord(axis + 1);
+        }
+    }
+
     void process() {
-        std::atomic<std::size_t> next{0}, done{0};
-        const auto start = Clock::now();
-        const std::size_t most = (pieces_.size() * 9 + 9) / 10;
+        std::atomic<std::size_t> next{0};
         const auto work = [&] {
-            const occ::handle<Guard> guard = new Guard(stop_);
-            for (std::size_t i = next++; i < pieces_.size() && !stop_.poll(); i = next++) {
-                try {
-                    process(pieces_[i], guard);
-                } catch (const std::bad_alloc&) {
-                    stop_.set(Status::memory);
-                } catch (const std::exception&) { // keep the other parts, but say that this one is missing
-                    pieces_[i].failed = true;
-                    pieces_[i].mesh = Mesh();
+            try {
+                const occ::handle<Guard> guard = new Guard(stop_);
+                for (std::size_t i = next++; i < pieces_.size() && !stop_.stopped(); i = next++) {
+                    Piece& piece = pieces_[i];
+                    try {
+                        process(piece, guard);
+                    } catch (const std::bad_alloc&) {
+                        throw;
+                    } catch (const std::exception&) { // keep the other pieces, but count this one as missing
+                        piece.mesh = Mesh();
+                        piece.colors.clear();
+                        piece.faces = piece.failed_faces = static_cast<std::uint64_t>(piece.weight);
+                    }
+                    piece.shape.Nullify();
+                    if (stop_.stopped()) { return; }
+                    triangles_ += piece.mesh.indices.size() / 3;
+                    if (options_.max_triangles && triangles_ > options_.max_triangles) {
+                        stop_.set(STL2STP_ERROR_TOO_LARGE);
+                        return;
+                    }
+                    if (--waiting_[piece.part] == 0) { complete(piece.part); }
+                    done(piece);
                 }
-                pieces_[i].shape.Nullify();
-                if (++done == most) { scene_.seconds_most = since(start); }
+            } catch (...) { // only memory can run out here
+                stop_.set(STL2STP_ERROR_MEMORY);
             }
         };
-        const std::size_t count = std::min<std::size_t>(std::max(1u, options_.threads), pieces_.size());
-        std::vector<std::thread> threads;
-        for (std::size_t i = 1; i < count; ++i) { threads.emplace_back(work); }
-        work();
-        for (auto& thread : threads) { thread.join(); }
+        const std::size_t count = std::min(static_cast<std::size_t>(options_.threads), pieces_.size());
+        {
+            std::vector<std::unique_ptr<BigStackThread>> threads; // joined at the end of this block
+            for (std::size_t i = 1; i < count; ++i) { threads.emplace_back(new BigStackThread(work)); }
+            work();
+        }
         stop_.check();
+    }
+
+    void done(const Piece& piece) {
+        const std::lock_guard<std::mutex> lock(scene_.mutex);
+        weight_done_ += static_cast<std::uint64_t>(piece.weight);
+        scene_.info.progress = 0.4 + 0.6 * static_cast<double>(weight_done_) / static_cast<double>(std::max<std::uint64_t>(1, weight_));
+        if (++pieces_done_ == (pieces_.size() * 9 + 9) / 10) { scene_.info.seconds_most = since(start_); }
+    }
+
+    // All pieces of a part are there: join them and hand the part out.
+    void complete(std::size_t part) {
+        Mesh mesh;
+        std::uint64_t faces = 0, missing = 0;
+        std::map<Color, std::vector<std::uint32_t>> by_color;
+        const auto append = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
+        for (const auto index : by_part_[part]) {
+            Piece& piece = pieces_[index];
+            faces += piece.faces;
+            missing += piece.failed_faces;
+            const auto base = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+            for (std::size_t i = 0; i < piece.colors.size(); ++i) {
+                auto& indices = by_color[piece.colors[i]];
+                for (std::size_t k = i * 3; k < i * 3 + 3; ++k) { indices.push_back(base + piece.mesh.indices[k]); }
+            }
+            append(mesh.positions, piece.mesh.positions);
+            append(mesh.normals, piece.mesh.normals);
+            append(mesh.edges, piece.mesh.edges);
+            piece.mesh = Mesh();
+            piece.colors = std::vector<Color>();
+        }
+        for (const auto& [color, indices] : by_color) {
+            stl2stp_scene_range range{};
+            std::copy(color.begin(), color.end(), range.color);
+            range.use_node_color = color[3] == 0;
+            range.first_index = static_cast<std::uint32_t>(mesh.indices.size());
+            range.index_count = static_cast<std::uint32_t>(indices.size());
+            mesh.ranges.push_back(range);
+            append(mesh.indices, indices);
+        }
+        const std::uint64_t triangles = mesh.indices.size() / 3;
+        const std::lock_guard<std::mutex> lock(scene_.mutex);
+        auto& info = scene_.info;
+        info.triangles += triangles;
+        info.triangles_displayed += triangles * uses_[part];
+        info.faces_missing += missing;
+        (triangles ? info.parts_ready : info.parts_failed) += uses_[part];
+        scene_.meshes[part] = std::move(mesh);
+        scene_.mesh_faces[part] = faces;
+        scene_.mesh_missing[part] = missing;
+        scene_.states[part] = triangles ? STL2STP_SCENE_READY : STL2STP_SCENE_FAILED;
     }
 
     // Flat faces can be meshed as they are. That covers whole models exported from meshes.
@@ -487,6 +635,7 @@ private:
     // STEP files converted from meshes store every triangle as a CAD face: take the corners, skip the mesher.
     bool take_triangles(Piece& piece) const {
         Mesh mesh;
+        std::vector<Color> triangle_colors;
         std::uint64_t faces = 0;
         std::unordered_set<const TopoDS_TShape*> seen;
         const ShapeColors& colors = colors_[piece.part];
@@ -535,26 +684,24 @@ private:
                 }
             }
             const auto color = colors.find(it.Current());
-            mesh.colors.push_back(color == colors.end() ? Color{0, 0, 0, 0} : color->second);
+            triangle_colors.push_back(color == colors.end() ? Color{0, 0, 0, 0} : color->second);
             ++faces;
         }
         piece.mesh = std::move(mesh);
+        piece.colors = std::move(triangle_colors);
         piece.faces = faces;
         return true;
     }
 
     void process(Piece& piece, const occ::handle<Guard>& guard) {
-        if (!options_.library_healing && all_flat(piece.shape)) {
+        if (all_flat(piece.shape)) {
             if (!take_triangles(piece)) { process(piece, guard, false); }
-            if (piece.failed_faces == 0 || stop_.stopped()) {
-                stop_.triangles += piece.mesh.indices.size() / 3;
-                return;
-            }
+            if (piece.failed_faces == 0 || stop_.stopped()) { return; }
             piece.mesh = Mesh();
+            piece.colors.clear();
             piece.faces = piece.failed_faces = 0;
         }
-        process(piece, guard, !options_.library_healing);
-        stop_.triangles += piece.mesh.indices.size() / 3;
+        process(piece, guard, true);
     }
 
     void process(Piece& piece, const occ::handle<Guard>& guard, bool repair) {
@@ -575,7 +722,7 @@ private:
             const occ::handle<ShapeFix_Wire> wire = fix->FixWireTool();
             wire->FixSelfIntersectionMode() = 0; // only matters for later CAD work, not for display
             fix->Perform(guard->Start());
-            if (stop_.poll()) { return; }
+            if (stop_.stopped()) { return; }
             if (!fix->Shape().IsNull()) { shape = fix->Shape(); }
             for (TopExp_Explorer source(piece.shape, TopAbs_FACE); source.More() && !source_colors.empty(); source.Next()) {
                 const auto color = source_colors.find(source.Current());
@@ -588,11 +735,11 @@ private:
         }
         IMeshTools_Parameters parameters;
         parameters.Deflection = piece.deflection;
-        parameters.Angle = options_.angular;
+        parameters.Angle = options_.angular_deflection;
         parameters.InParallel = false;
         parameters.AllowQualityDecrease = true;
         BRepMesh_IncrementalMesh mesher(shape, parameters, guard->Start());
-        if (stop_.poll()) { return; }
+        if (stop_.stopped()) { return; }
         for (TopExp_Explorer it(shape, TopAbs_FACE); it.More(); it.Next()) {
             const auto color = colors->find(it.Current());
             add_face(TopoDS::Face(it.Current()), color == colors->end() ? Color{0, 0, 0, 0} : color->second, piece);
@@ -628,7 +775,7 @@ private:
             source->Triangle(i).Get(a, b, c);
             if (reversed) { std::swap(b, c); }
             for (const int node : {a, b, c}) { mesh.indices.push_back(base + static_cast<std::uint32_t>(node - 1)); }
-            mesh.colors.push_back(color);
+            piece.colors.push_back(color);
         }
     }
 
@@ -650,83 +797,97 @@ private:
         }
     }
 
-    void collect() {
-        std::vector<bool> failed(parts_.size(), false);
-        scene_.meshes.resize(parts_.size());
-        for (auto& piece : pieces_) {
-            Mesh& mesh = scene_.meshes[piece.part];
-            if (piece.failed) { failed[piece.part] = true; }
-            scene_.faces += piece.faces;
-            scene_.failed_faces += piece.failed_faces;
-            scene_.unique_triangles += piece.mesh.indices.size() / 3;
-            const auto base = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-            const auto append = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
-            for (auto& index : piece.mesh.indices) { index += base; }
-            append(mesh.positions, piece.mesh.positions);
-            append(mesh.normals, piece.mesh.normals);
-            append(mesh.indices, piece.mesh.indices);
-            append(mesh.colors, piece.mesh.colors);
-            append(mesh.edges, piece.mesh.edges);
-            piece.mesh = Mesh();
-        }
-        scene_.failed_parts = static_cast<int>(std::count(failed.begin(), failed.end(), true));
+    // The size of what is really displayed.
+    void finish() {
+        Bounds bounds;
         for (std::size_t i = 0; i < scene_.nodes.size(); ++i) {
-            Node& node = scene_.nodes[i];
-            if (node.mesh < 0) { continue; }
-            const auto part = static_cast<std::size_t>(node.mesh);
-            node.failed = failed[part];
+            if (scene_.nodes[i].mesh < 0) { continue; }
             const gp_Trsf transform = locations_[i].Transformation();
-            const auto& positions = scene_.meshes[part].positions;
-            scene_.instance_triangles += scene_.meshes[part].indices.size() / 3;
+            const auto& positions = scene_.meshes[static_cast<std::size_t>(scene_.nodes[i].mesh)].positions;
             for (std::size_t k = 0; k + 2 < positions.size(); k += 3) {
-                extend(scene_.mesh_bounds, gp_Pnt(positions[k], positions[k + 1], positions[k + 2]).Transformed(transform));
-            }
-            if (options_.measure) {
-                Bnd_Box exact;
-                BRepBndLib::AddOptimal(parts_[part].Moved(locations_[i]), exact, false, false);
-                if (!exact.IsVoid()) {
-                    extend(scene_.exact_bounds, exact.CornerMin());
-                    extend(scene_.exact_bounds, exact.CornerMax());
-                }
+                extend(bounds, gp_Pnt(positions[k], positions[k + 1], positions[k + 2]).Transformed(transform));
             }
         }
-        if (scene_.instance_triangles == 0) { throw Error(Status::empty, "No surface of this file could be displayed"); }
+        if (!bounds.valid()) { throw Error(STL2STP_ERROR_EMPTY, "No surface of this file could be displayed"); }
+        const std::lock_guard<std::mutex> lock(scene_.mutex);
+        std::copy(bounds.minimum.begin(), bounds.minimum.end(), scene_.info.minimum);
+        std::copy(bounds.maximum.begin(), bounds.maximum.end(), scene_.info.maximum);
     }
 
     const Options& options_;
     Scene& scene_;
     Stop& stop_;
+    Clock::time_point start_;
+    std::vector<Node> nodes_;
     std::vector<TopoDS_Shape> parts_;
     std::vector<ShapeColors> colors_;
     std::vector<Bnd_Box> boxes_;
-    std::vector<TopLoc_Location> locations_; // parallel to scene_.nodes
-    std::vector<Piece> pieces_;
+    std::vector<TopLoc_Location> locations_; // one per node
     std::unordered_map<TopoDS_Shape, int, TopTools_ShapeMapHasher, TopTools_ShapeMapHasher> known_;
+    std::uint32_t parts_without_surfaces_ = 0;
+    std::vector<Piece> pieces_;
+    std::vector<std::vector<std::size_t>> by_part_;
+    std::vector<std::uint32_t> uses_;
+    std::vector<std::atomic<std::size_t>> waiting_; // pieces of each part that are not ready
+    std::atomic<std::uint64_t> triangles_{0};
+    std::uint64_t weight_ = 0, weight_done_ = 0;
+    std::size_t pieces_done_ = 0;
+    bool curved_ = false;
 };
 
 // Must run between reading and any other use of the model, even asking for its units.
 void remove_damage(STEPCAFControl_Reader& reader, Scene& scene) {
     const occ::handle<Interface_InterfaceModel> model = reader.ChangeReader().Model();
-    if (model.IsNull()) { throw Error(Status::format, "The STEP data is damaged and cannot be read"); }
+    if (model.IsNull()) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged and cannot be read"); }
     const CheckResult result = check_model(model);
-    if (!result.structure.empty()) { throw Error(Status::format, "The STEP data is damaged at " + result.structure); }
+    if (!result.structure.empty()) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged at " + result.structure); }
     if (result.colors_damaged) { reader.SetColorMode(false); }
-    scene.colors_damaged = result.colors_damaged;
-    scene.source_faces = result.faces;
-    scene.dropped_faces = result.dropped_faces;
+    const std::lock_guard<std::mutex> lock(scene.mutex);
+    scene.info.colors_missing = result.colors_damaged ? 1 : 0;
+    scene.info.has_annotations = result.annotations ? 1 : 0;
+    scene.info.faces = result.faces;
+    scene.info.faces_missing = result.dropped_faces;
 }
 
-Scene load_unprotected(const std::string& path, const Options& options) {
-    Scene scene;
-    scene.schema = precheck(path, options);
-    Message::DefaultMessenger()->ChangePrinters().Clear();
-    Stop stop(options);
-    stop.check();
-    check_syntax(path, stop);
+void silence_occt() {
+    auto& printers = Message::DefaultMessenger()->ChangePrinters();
+    if (!printers.IsEmpty()) { printers.Clear(); }
+}
 
-    occ::handle<TDocStd_Document> document = new TDocStd_Document("BinXCAF");
-    XCAFDoc_DocumentTool::Set(document->Main());
+// Runs on a thread with a big stack. Throws on failure.
+void load_scene(Scene& scene, const std::string& path, const Options& options) {
+    const auto start = Clock::now();
+    auto stage_start = start;
+    Stop& stop = *scene.stop;
+    // Finishes a stage: notes its duration and starts the next one.
+    const auto next = [&](stl2stp_scene_stage stage, double stl2stp_scene_info::*seconds) {
+        stop.check();
+        const std::lock_guard<std::mutex> lock(scene.mutex);
+        if (seconds) { scene.info.*seconds = since(stage_start); }
+        if (stage != STL2STP_SCENE_MESHING) { scene.info.stage = stage; } // Loader::publish does that
+        stage_start = Clock::now();
+    };
+    const auto progress = [&](double from, double to) {
+        return [&scene, from, to](double fraction) {
+            const std::lock_guard<std::mutex> lock(scene.mutex);
+            scene.info.progress = std::max(scene.info.progress, from + (to - from) * std::min(1.0, fraction));
+        };
+    };
+
+    next(STL2STP_SCENE_CHECKING, nullptr);
+    scene.schema = precheck(path, options);
+    check_syntax(path, stop, progress(0, 0.05));
+
+    std::unique_lock<std::timed_mutex> exchange(stl2stp::exchange_mutex, std::defer_lock);
+    while (!exchange.try_lock_for(std::chrono::milliseconds(50))) {
+        stop.alive();
+        stop.check();
+    }
+    silence_occt();
+    Loader loader(options, scene, start);
     {
+        occ::handle<TDocStd_Document> document = new TDocStd_Document("BinXCAF");
+        XCAFDoc_DocumentTool::Set(document->Main());
         STEPCAFControl_Reader reader;
         reader.SetColorMode(true);
         reader.SetNameMode(true);
@@ -735,59 +896,213 @@ Scene load_unprotected(const std::string& path, const Options& options) {
         reader.SetGDTMode(false);
         reader.SetMatMode(false);
         reader.SetViewMode(false);
-        auto start = Clock::now();
-        StepBuffer buffer(path, stop);
-        if (!buffer.is_open()) { throw Error(Status::io, "Cannot open the file"); }
+        next(STL2STP_SCENE_READING, &stl2stp_scene_info::seconds_check);
+        StepBuffer buffer(path, stop, progress(0.05, 0.3));
+        if (!buffer.is_open()) { throw Error(STL2STP_ERROR_IO, "Cannot open the file"); }
         std::istream input(&buffer);
         const auto status = reader.ReadStream(path.c_str(), input);
         stop.check();
-        if (status != IFSelect_RetDone) { throw Error(Status::format, "The STEP data is damaged and cannot be read"); }
-        scene.seconds_parse = since(start);
+        if (status != IFSelect_RetDone) { throw Error(STL2STP_ERROR_FORMAT, "The STEP data is damaged and cannot be read"); }
         remove_damage(reader, scene);
         NCollection_Sequence<TCollection_AsciiString> lengths, angles, solid_angles;
         reader.ChangeReader().FileUnits(lengths, angles, solid_angles);
         for (int i = 1; i <= lengths.Length(); ++i) {
-            const std::string unit = lengths.Value(i).ToCString();
-            if (scene.length_unit.find(unit) == std::string::npos) {
+            std::string unit = lengths.Value(i).ToCString();
+            for (char& c : unit) { c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+            if (("+" + scene.length_unit + "+").find("+" + unit + "+") == std::string::npos) {
                 scene.length_unit += (scene.length_unit.empty() ? "" : "+") + unit;
             }
         }
         // OCCT repairs every shape on one thread here, most of the total time. Skip it and repair
         // the parts in parallel later. Only works after reading: OCCT silently drops it before.
-        if (!options.library_healing) { reader.SetShapeProcessFlags(ShapeProcess::OperationsFlags()); }
-        start = Clock::now();
-        const occ::handle<Guard> guard = new Guard(stop);
+        reader.SetShapeProcessFlags(ShapeProcess::OperationsFlags());
+        next(STL2STP_SCENE_CONVERTING, &stl2stp_scene_info::seconds_read);
+        const occ::handle<Guard> guard = new Guard(stop, progress(0.3, 0.4));
         const bool transferred = reader.Transfer(document, guard->Start());
         stop.check();
-        if (!transferred) { throw Error(Status::empty, "The file has no shape that can be displayed"); }
-        scene.seconds_transfer = since(start);
+        if (!transferred) { throw Error(STL2STP_ERROR_EMPTY, "The file has no shape that can be displayed"); }
+        std::uint32_t missing = 0;
         for (NCollection_DataMap<TCollection_AsciiString, occ::handle<STEPCAFControl_ExternFile>>::Iterator file(
                  reader.ExternFiles()); file.More(); file.Next()) {
-            if (file.Value()->GetLoadStatus() != IFSelect_RetDone) {
-                scene.missing_files.push_back(file.Key().ToCString());
-            }
+            if (file.Value()->GetLoadStatus() != IFSelect_RetDone) { ++missing; }
         }
+        {
+            const std::lock_guard<std::mutex> lock(scene.mutex);
+            scene.info.external_files_missing = missing;
+        }
+        loader.read(document);
     }
-    const auto start = Clock::now();
-    Loader(options, scene, stop).run(document);
-    scene.seconds_mesh = since(start);
-    return scene;
+    exchange.unlock();
+    next(STL2STP_SCENE_MESHING, &stl2stp_scene_info::seconds_convert);
+    loader.mesh();
+    next(STL2STP_SCENE_MESHING, &stl2stp_scene_info::seconds_mesh);
 }
 
 } // namespace
 
-Scene load(const std::string& path, const Options& options) {
-    try {
-        return load_unprotected(path, options);
-    } catch (const Error&) {
-        throw;
-    } catch (const std::bad_alloc&) {
-        throw Error(Status::memory, "Not enough memory for this model");
-    } catch (const Standard_Failure& failure) {
-        throw Error(Status::geometry, std::string("The geometry cannot be processed: ") + failure.what());
-    } catch (const std::exception& failure) {
-        throw Error(Status::geometry, std::string("The geometry cannot be processed: ") + failure.what());
+stl2stp_status Scene::load(const std::string& path, const Options& options) noexcept {
+    stl2stp_status status = STL2STP_OK;
+    std::string message;
+    const auto attempt = [&](const auto& work) {
+        try {
+            try {
+                work();
+            } catch (const Error& failure) {
+                status = failure.status;
+                message = failure.what();
+            } catch (const std::bad_alloc&) {
+                status = STL2STP_ERROR_MEMORY;
+                message = "Not enough memory for this model";
+            } catch (const std::exception& failure) { // includes OCCT's Standard_Failure
+                status = STL2STP_ERROR_OCCT;
+                message = std::string("The geometry cannot be processed: ") + failure.what();
+            }
+        } catch (...) { status = STL2STP_ERROR_MEMORY; } // no memory for the message
+    };
+    std::uint64_t peak = resident_bytes();
+    attempt([&] {
+        Options used_options = options;
+        used_options.threads = std::clamp(options.threads, 1, 16);
+        const std::uint64_t limit = memory_limit(options);
+        std::mutex done_mutex;
+        std::condition_variable done_signal;
+        bool finished = false;
+        BigStackThread thread([&] {
+            attempt([&] { load_scene(*this, path, used_options); });
+            const std::lock_guard<std::mutex> lock(done_mutex);
+            finished = true;
+            done_signal.notify_one();
+        });
+        if (!thread.started()) { throw std::bad_alloc(); }
+        std::unique_lock<std::mutex> lock(done_mutex);
+        while (!done_signal.wait_for(lock, std::chrono::milliseconds(50), [&] { return finished; })) {
+            const std::uint64_t now = resident_bytes();
+            peak = std::max(peak, now);
+            if (limit && now > limit) { stop->set(STL2STP_ERROR_MEMORY); }
+        }
+        lock.unlock();
+        thread.join();
+    });
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (status == STL2STP_OK) {
+        info.progress = 1;
+        const auto add = [&](std::uint64_t count, const char* what) {
+            if (count) { message += (message.empty() ? "Not displayed: " : ", ") + std::to_string(count) + what; }
+        };
+        try {
+            add(info.faces_missing, " faces");
+            add(info.parts_failed, " parts");
+            add(info.external_files_missing, " external files");
+            if (info.colors_missing) { message += message.empty() ? "Not displayed: colours" : ", colours"; }
+        } catch (...) {}
+        if (!message.empty()) { status = STL2STP_WARNING_PARTIAL; }
     }
+    peak = std::max(peak, resident_bytes());
+    info.peak_memory_bytes = peak;
+    error = std::move(message);
+    info.stage = STL2STP_SCENE_FINISHED;
+    return status;
 }
 
 } // namespace step_scene
+
+extern "C" {
+
+stl2stp_scene_options stl2stp_default_scene_options(void) {
+    const unsigned processors = std::thread::hardware_concurrency();
+    return {5e-4, 0.35, 0, 0, 0, static_cast<int32_t>(std::clamp(processors, 1u, 4u))};
+}
+
+stl2stp_scene* stl2stp_scene_create(void) {
+    try {
+        return new stl2stp_scene{std::make_shared<step_scene::Scene>()};
+    } catch (...) { return nullptr; }
+}
+
+stl2stp_status stl2stp_scene_load(stl2stp_scene* scene, const char* path, const stl2stp_scene_options* options) {
+    if (!scene || !path || !*path) { return STL2STP_ERROR_ARGUMENT; }
+    const auto used = options ? *options : stl2stp_default_scene_options();
+    if (!(used.linear_deflection > 0 && used.linear_deflection <= 0.1 && used.angular_deflection >= 0.01 &&
+          used.angular_deflection <= 3.2)) {
+        return STL2STP_ERROR_ARGUMENT;
+    }
+    const auto keep = scene->scene; // the caller may destroy its handle while this runs
+    {
+        const std::lock_guard<std::mutex> lock(keep->mutex);
+        if (keep->used) { return STL2STP_ERROR_ARGUMENT; }
+        keep->used = true;
+    }
+    try {
+        return keep->load(path, used);
+    } catch (...) { return STL2STP_ERROR_MEMORY; } // copying the path
+}
+
+void stl2stp_scene_cancel(stl2stp_scene* scene) {
+    if (scene) { scene->scene->cancel(); }
+}
+
+void stl2stp_scene_destroy(stl2stp_scene* scene) {
+    if (scene) { scene->scene->cancel(); }
+    delete scene;
+}
+
+const char* stl2stp_scene_error(const stl2stp_scene* scene) {
+    if (!scene) { return ""; }
+    const std::lock_guard<std::mutex> lock(scene->scene->mutex);
+    return scene->scene->info.stage == STL2STP_SCENE_FINISHED ? scene->scene->error.c_str() : "";
+}
+
+stl2stp_status stl2stp_scene_get_info(const stl2stp_scene* scene, stl2stp_scene_info* info) {
+    if (!scene || !info) { return STL2STP_ERROR_ARGUMENT; }
+    const auto& source = *scene->scene;
+    const std::lock_guard<std::mutex> lock(source.mutex);
+    *info = source.info;
+    info->activity = source.stop->activity();
+    // Before MESHING the loader still changes these strings.
+    const bool ready = source.info.stage >= STL2STP_SCENE_MESHING;
+    info->length_unit = ready ? source.length_unit.c_str() : "";
+    info->schema = ready ? source.schema.c_str() : "";
+    return STL2STP_OK;
+}
+
+stl2stp_status stl2stp_scene_get_node(const stl2stp_scene* scene, uint32_t index, stl2stp_scene_node* node) {
+    if (!scene || !node) { return STL2STP_ERROR_ARGUMENT; }
+    const auto& source = *scene->scene;
+    const std::lock_guard<std::mutex> lock(source.mutex);
+    if (source.info.stage < STL2STP_SCENE_MESHING) { return STL2STP_ERROR_NOT_READY; }
+    if (index >= source.nodes.size()) { return STL2STP_ERROR_ARGUMENT; }
+    const auto& from = source.nodes[index];
+    *node = {};
+    node->name = from.name.c_str();
+    node->parent = from.parent;
+    node->mesh = from.mesh;
+    std::copy(from.transform.begin(), from.transform.end(), node->transform);
+    std::copy(from.color.begin(), from.color.end(), node->color);
+    node->has_color = from.has_color;
+    node->state = from.mesh < 0 ? STL2STP_SCENE_READY : source.states[static_cast<std::size_t>(from.mesh)];
+    return STL2STP_OK;
+}
+
+stl2stp_status stl2stp_scene_get_mesh(const stl2stp_scene* scene, uint32_t index, stl2stp_scene_mesh* mesh) {
+    if (!scene || !mesh) { return STL2STP_ERROR_ARGUMENT; }
+    const auto& source = *scene->scene;
+    const std::lock_guard<std::mutex> lock(source.mutex);
+    if (source.info.stage < STL2STP_SCENE_MESHING) { return STL2STP_ERROR_NOT_READY; }
+    if (index >= source.meshes.size()) { return STL2STP_ERROR_ARGUMENT; }
+    if (source.states[index] == STL2STP_SCENE_PENDING) { return STL2STP_ERROR_NOT_READY; }
+    const auto& from = source.meshes[index];
+    mesh->positions = from.positions.data();
+    mesh->normals = from.normals.data();
+    mesh->vertex_count = static_cast<uint32_t>(from.positions.size() / 3);
+    mesh->indices = from.indices.data();
+    mesh->index_count = static_cast<uint32_t>(from.indices.size());
+    mesh->ranges = from.ranges.data();
+    mesh->range_count = static_cast<uint32_t>(from.ranges.size());
+    mesh->edge_positions = from.edges.data();
+    mesh->edge_vertex_count = static_cast<uint32_t>(from.edges.size() / 3);
+    mesh->faces = source.mesh_faces[index];
+    mesh->faces_missing = source.mesh_missing[index];
+    return STL2STP_OK;
+}
+
+}

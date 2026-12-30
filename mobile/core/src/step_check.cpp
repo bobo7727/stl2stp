@@ -6,6 +6,7 @@
 #include <StepBasic_ConversionBasedUnit.hxx>
 #include <StepBasic_NamedUnit.hxx>
 #include <StepData_StepModel.hxx>
+#include <StepDimTol_GeometricTolerance.hxx>
 #include <StepGeom_Axis1Placement.hxx>
 #include <StepGeom_Axis2Placement2d.hxx>
 #include <StepGeom_Axis2Placement3d.hxx>
@@ -44,6 +45,7 @@
 #include <StepRepr_DefinitionalRepresentation.hxx>
 #include <StepRepr_GlobalUnitAssignedContext.hxx>
 #include <StepRepr_ItemDefinedTransformation.hxx>
+#include <StepRepr_ShapeRepresentationRelationship.hxx>
 #include <StepShape_BrepWithVoids.hxx>
 #include <StepShape_ConnectedFaceSet.hxx>
 #include <StepShape_EdgeCurve.hxx>
@@ -62,6 +64,9 @@
 #include <StepShape_ShellBasedSurfaceModel.hxx>
 #include <StepShape_VertexLoop.hxx>
 #include <StepShape_VertexPoint.hxx>
+#include <StepVisual_AnnotationOccurrence.hxx>
+#include <StepVisual_DraughtingCallout.hxx>
+#include <StepVisual_Invisibility.hxx>
 #include <StepVisual_PresentationStyleAssignment.hxx>
 #include <StepVisual_StyledItem.hxx>
 #include <StepVisual_SurfaceSideStyle.hxx>
@@ -333,6 +338,11 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
         const Handle<Standard_Transient> entity = model->Value(i);
         if (entity.IsNull()) { continue; }
         if (entity->IsKind(STANDARD_TYPE(StepShape_FaceSurface))) { ++result.faces; }
+        if (entity->IsKind(STANDARD_TYPE(StepVisual_AnnotationOccurrence)) ||
+            entity->IsKind(STANDARD_TYPE(StepVisual_DraughtingCallout)) ||
+            entity->IsKind(STANDARD_TYPE(StepDimTol_GeometricTolerance))) {
+            result.annotations = true;
+        }
         if (const auto shell = as<StepShape_ConnectedFaceSet>(entity)) {
             if (const auto oriented = as<StepShape_OrientedClosedShell>(entity)) {
                 if (oriented->ClosedShellElement().IsNull()) { broken(entity); }
@@ -376,12 +386,14 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
             if (!complete) { broken(entity); }
         } else if (const auto move = as<StepRepr_ItemDefinedTransformation>(entity)) {
             if (!checker.good(move->TransformItem1()) || !checker.good(move->TransformItem2())) { broken(entity); }
+        } else if (const auto relation = as<StepRepr_ShapeRepresentationRelationship>(entity)) {
+            if (relation->Rep1().IsNull() || relation->Rep2().IsNull()) { broken(entity); }
         } else if (const auto units = as<StepGeom_GeometricRepresentationContextAndGlobalUnitAssignedContext>(entity)) {
             if (!good_units(units->GlobalUnitAssignedContext())) { broken(entity); }
         } else if (const auto tolerance = as<StepGeom_GeomRepContextAndGlobUnitAssCtxAndGlobUncertaintyAssCtx>(entity)) {
             if (!good_units(tolerance->GlobalUnitAssignedContext())) { broken(entity); }
         } else if (const auto shape = as<StepShape_ShapeRepresentation>(entity)) {
-            bool complete = !shape->Items().IsNull() && !shape->ContextOfItems().IsNull();
+            bool complete = !shape->Items().IsNull(); // no context: OCCT assumes millimetres
             for (int k = 1; complete && k <= shape->NbItems(); ++k) {
                 const auto item = shape->ItemsValue(k); // bodies are checked on their own
                 complete = !item.IsNull() && (!item->IsKind(STANDARD_TYPE(StepGeom_Placement)) || checker.good(item));
@@ -389,6 +401,8 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
             if (!complete) { broken(entity); }
         } else if (const auto style = as<StepVisual_StyledItem>(entity)) {
             if (!good_style(style)) { result.colors_damaged = true; }
+        } else if (const auto hidden = as<StepVisual_Invisibility>(entity)) {
+            if (hidden->InvisibleItems().IsNull()) { result.colors_damaged = true; } // read together with the colours
         }
     }
     return result;
