@@ -131,6 +131,7 @@ class StepScreenState extends State<StepScreen> {
         ],
       ),
       body: SafeArea(
+        bottom: !showing, // the toolbar reaches down to the edge of the screen
         child: controller.phase == StepPhase.failed
             ? _Failed(controller: controller)
             : showing
@@ -151,7 +152,10 @@ class StepScreenState extends State<StepScreen> {
         final main = Column(children: [
           Expanded(child: _model(context)),
           if (many) StepSelectionBar(controller: controller, nameLines: low ? 1 : 2),
-          if (panel != null && !beside) SizedBox(height: box.maxHeight * (low ? 0.34 : 0.42), child: panel),
+          if (panel != null && !beside) SizedBox(
+              height: box.maxHeight * (low ? 0.34 : 0.42),
+              child: MediaQuery.removePadding(context: context, removeBottom: true, child: panel),
+            ),
           StepToolbar(
             controller: controller,
             partsOpen: _partsOpen,
@@ -211,7 +215,18 @@ class StepScreenState extends State<StepScreen> {
           ),
         ),
         if (_hint && !loading && !_partsOpen && box.maxHeight > 260)
-          Positioned(left: 12, right: 12, bottom: 12, child: Center(child: _Hint(parts: controller.parts.length > 1))),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: Center(
+              // Small on a low screen: it lies over the model.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: box.maxHeight < 480 ? 1 : 1.4,
+                child: _Hint(parts: controller.parts.length > 1),
+              ),
+            ),
+          ),
       ]),
     ));
   }
@@ -489,27 +504,35 @@ class _Failed extends StatelessWidget {
       await pickAndOpenStep(navigator.context);
     }
 
-    return CustomScrollView(slivers: [
-      SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Column(children: [
+                    StatusIcon(icon: icon, color: color),
+                    const SizedBox(height: 20),
+                    Text(s.t('step.error.$kind.title'),
+                        key: const Key('stepErrorTitle'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.label)),
+                    const SizedBox(height: 8),
+                    Text(s.t('step.error.$kind.body'),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: t.label2)),
+                  ]),
+                ),
+              ),
+            ),
+            // Always in view, however long the text above is.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
               child: Column(children: [
-                const Spacer(),
-                StatusIcon(icon: icon, color: color),
-                const SizedBox(height: 20),
-                Text(s.t('step.error.$kind.title'),
-                    key: const Key('stepErrorTitle'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: t.label)),
                 const SizedBox(height: 8),
-                Text(s.t('step.error.$kind.body'),
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: t.label2)),
-                const Spacer(flex: 2),
-                const SizedBox(height: 24),
                 if (controller.lessDetailHelps)
                   FilledButton(
                       key: const Key('stepRetryLow'),
@@ -524,11 +547,12 @@ class _Failed extends StatelessWidget {
                   onPressed: controller.lessDetailHelps ? other : () => Navigator.of(context).pop(),
                   child: Text(s.t(controller.lessDetailHelps ? 'step.choose_other' : 'common.back')),
                 ),
+                const SizedBox(height: 8),
               ]),
             ),
-          ),
+          ]),
         ),
       ),
-    ]);
+    );
   }
 }

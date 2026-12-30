@@ -66,8 +66,8 @@ void main() {
     }
   }
 
-  Future<void> until(WidgetTester tester, bool Function() ready, String what) async {
-    final end = DateTime.now().add(const Duration(seconds: 60));
+  Future<void> until(WidgetTester tester, bool Function() ready, String what, {int seconds = 60}) async {
+    final end = DateTime.now().add(Duration(seconds: seconds));
     while (!ready()) {
       if (DateTime.now().isAfter(end)) throw TestFailure('timeout waiting for $what');
       await tester.pump(const Duration(milliseconds: 100));
@@ -77,7 +77,8 @@ void main() {
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester);
     final request = File('$_dir/$name.request')..writeAsStringSync('');
-    await until(tester, () => !request.existsSync(), 'the picture $name');
+    // The first picture after a simulator has started takes about a minute.
+    await until(tester, () => !request.existsSync(), 'the picture $name', seconds: 240);
   }
 
   Future<void> tap(WidgetTester tester, String k) async {
@@ -122,7 +123,15 @@ void main() {
     final c = await open(tester, _winch);
     expect(c.phase, StepPhase.ready);
     expect(c.parts, hasLength(12));
-    expect((await frames(tester)).frames, greaterThan(0), reason: 'SceneKit has drawn nothing');
+    // A fresh simulator first compiles its shaders.
+    var drawn = 0;
+    final clock = Stopwatch()..start();
+    while (drawn == 0 && clock.elapsed.inSeconds < 60) {
+      await settle(tester, 2);
+      drawn = (await frames(tester)).frames;
+    }
+    expect(drawn, greaterThan(0), reason: 'SceneKit has drawn nothing');
+    measurements.writeln('first frame after ${clock.elapsedMilliseconds} ms');
     await shot(tester, '02-assembly');
 
     await tapPart(tester, c, 'Handle');
@@ -202,8 +211,7 @@ void main() {
       navigatorKey.currentState!.pop();
       await tester.pump();
       expect(clock.elapsedMilliseconds, lessThan(1000), reason: 'leaving must be immediate');
-      await settle(tester, 4);
-      expect(find.byType(StepScreen), findsNothing);
+      await until(tester, () => find.byType(StepScreen).evaluate().isEmpty, 'the viewer to go away ($i)', seconds: 5);
     }
     expect((await open(tester, _winch)).phase, StepPhase.ready);
   });

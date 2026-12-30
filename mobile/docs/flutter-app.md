@@ -277,3 +277,14 @@ Windows 上已有 Android SDK、NDK 28.2 和模拟器镜像，Flutter 也能编 
 - **触感**（`lib/platform/haptics.dart`）：开始、成功用轻触，失败用中等力度；只在 iOS/Android 启用，桌面为空操作。
 - 测试：`test/features_test.dart` 的 `memory guard`（模型、预算解析、警告对话框选“减面”后按 75% 转换、拒绝）、`running conversion`（内存紧张自动取消、后台任务 begin/end/到期取消、触感调用、桌面空操作）。
 
+
+## 14. STEP 查看器（`lib/step/`）
+
+- 入口：主页“打开 STEP”卡片，免费。引擎接口见 `core-api.md`。
+- `step_scene.dart`：后台 isolate 执行阻塞的读取，主 isolate 定时取已就绪的零件。先离开再销毁：读取没返回之前不释放场景。
+- `step_controller.dart`：状态、选中、隐藏、单独看、单位、取消、降低精度重试。
+- `camera.dart` / `geometry.dart`：平行投影相机、手势换算、点选（Dart 里算射线和三角形求交）。
+- `step_canvas.dart`：绘制层接口。iOS 用 SceneKit（`ios/Runner/StepView.swift`），其他平台和测试用 `software_canvas.dart`。换绘制方案只改这一层。
+- `opening_marker.dart`：打开前写标记，正常结束后删；下次启动发现标记就说明是哪个文件，不自动重开。
+- 测试信息页（计时、内存、零件数、三角形数、帧率）在 debug/profile 可见；release 要加 `--dart-define=STL2STP_TEST_INFO=true`，上架版不加。
+- 测试：`test/step_viewer_test.dart`（假引擎）、`test/step_engine_test.dart`（真引擎，需 `STL2STP_CORE_LIB`）、`integration_test/step_viewer_test.dart`（模拟器，`CHECK=step-viewer bash tool/ios/store_screenshots.sh`）。

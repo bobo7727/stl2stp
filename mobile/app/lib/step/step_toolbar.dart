@@ -82,7 +82,7 @@ class StepToolbar extends StatelessWidget {
     final t = Tokens.of(context);
     return Container(
       decoration: BoxDecoration(color: t.surface, border: Border(top: BorderSide(color: t.separator, width: 0.5))),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: EdgeInsets.fromLTRB(4, 4, 4, 4 + MediaQuery.paddingOf(context).bottom),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(

@@ -321,6 +321,16 @@ void main() {
       });
     }
 
+    testWidgets('small iPhone, large text: the way out of an error is on the screen', (tester) async {
+      final scene = FakeScene();
+      await open(tester, [scene], size: const Size(375, 667), text: 2.35);
+      scene.finish(StepStatus.truncated);
+      await poll(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(key('stepChooseOther')).bottom, lessThan(667));
+      expect(tester.getRect(find.byType(TextButton).last).bottom, lessThanOrEqualTo(667));
+    });
+
     testWidgets('over the limit while drawing: once more with less detail', (tester) async {
       final first = FakeScene(), second = FakeScene();
       await open(tester, [first, second]);
