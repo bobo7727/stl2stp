@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the core, downloads public STEP files and measures the viewer on them, after all the
-# checks that ctest runs as stl2stp.step_viewer.
+# checks that ctest runs as stl2stp.step_viewer_files, _damage and _random.
 #   OCCT_ROOT=<OCCT 8.0.1 install> bash run.sh
 # Everything it writes goes to WORK (default: /tmp/stl2stp-step-viewer), never into the repository.
 set -euo pipefail

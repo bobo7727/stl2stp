@@ -189,7 +189,7 @@ if(STL2STP_WITH_OCCT)
         FIXTURES_REQUIRED regression_data RUN_SERIAL TRUE LABELS "regression;occt" TIMEOUT 3600)
 
     # STEP viewer: a program that writes the samples, one that loads a file through the C API,
-    # and the script that runs them (damaged files, limits, cancelling, 300 random damages).
+    # and the script that runs them (damaged files, limits, cancelling, 1500 random damages).
     set(_viewer_programs stl2stp-step-samples stl2stp-step-probe)
     add_executable(stl2stp-step-samples step/samples.cpp)
     add_executable(stl2stp-step-probe step/probe.cpp)
@@ -206,10 +206,12 @@ if(STL2STP_WITH_OCCT)
         endif()
     endforeach()
     if(STL2STP_BUILD_CLI)
-        add_test(NAME stl2stp.step_viewer
-            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/step/check_step_viewer.py"
-                --probe $<TARGET_FILE:stl2stp-step-probe> --samples-tool $<TARGET_FILE:stl2stp-step-samples>
-                --cli $<TARGET_FILE:stl2stp-cli> --work "${CMAKE_CURRENT_BINARY_DIR}/step-viewer")
-        set_tests_properties(stl2stp.step_viewer PROPERTIES RUN_SERIAL TRUE LABELS "occt;viewer" TIMEOUT 900)
+        foreach(_part files damage random)
+            add_test(NAME stl2stp.step_viewer_${_part}
+                COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/step/check_step_viewer.py" --part ${_part}
+                    --probe $<TARGET_FILE:stl2stp-step-probe> --samples-tool $<TARGET_FILE:stl2stp-step-samples>
+                    --cli $<TARGET_FILE:stl2stp-cli> --work "${CMAKE_CURRENT_BINARY_DIR}/step-viewer-${_part}")
+            set_tests_properties(stl2stp.step_viewer_${_part} PROPERTIES RUN_SERIAL TRUE LABELS "occt;viewer" TIMEOUT 900)
+        endforeach()
     endif()
 endif()

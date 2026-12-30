@@ -1,6 +1,6 @@
 # Measuring the STEP viewer on public files
 
-`ctest` runs `stl2stp.step_viewer` on files it makes itself. This directory adds real files, up to
+`ctest` runs `stl2stp.step_viewer_files`, `_damage` and `_random` on files it makes itself. This directory adds real files, up to
 69 MB, that are downloaded with fixed checksums and never stored in the repository:
 
 ```bash

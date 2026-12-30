@@ -28,7 +28,8 @@ typedef enum stl2stp_status {
     /* Appended for stl2stp_scene_*. */
     STL2STP_ERROR_TRUNCATED = -9,           /* the end of the file is missing */
     STL2STP_ERROR_TOO_LARGE = -10,          /* over max_file_bytes or max_triangles */
-    STL2STP_ERROR_NOT_READY = -11           /* ask again later: loading has not got that far */
+    STL2STP_ERROR_NOT_READY = -11,          /* ask again later: loading has not got that far */
+    STL2STP_ERROR_BUSY = -12                /* a cancelled STEP load does not stop; only a new process helps */
 } stl2stp_status;
 
 typedef void (*stl2stp_progress_callback)(double fraction, void* user_data);
@@ -120,7 +121,8 @@ stl2stp_status stl2stp_read_step(stl2stp_handle* handle, const char* path,
    Threads. stl2stp_scene_load blocks until it has finished, and starts its own worker threads.
    Every other function returns at once and may be called from any thread, also during the load.
    A scene loads one file, once. STEP reading and STL conversion take turns: a load waits while
-   another load or an export is using OCCT.
+   another load or an export is using OCCT. OCCT cannot always be stopped: when a cancelled load has
+   not let go after 20 seconds, both give up with STL2STP_ERROR_BUSY instead of waiting for ever.
 
    Memory. The scene owns everything it returns. Strings and arrays stay valid and unchanged until
    stl2stp_scene_destroy; do not free or modify them.
@@ -128,7 +130,9 @@ stl2stp_status stl2stp_read_step(stl2stp_handle* handle, const char* path,
    Cancel. stl2stp_scene_cancel makes the load return STL2STP_ERROR_CANCELLED, usually within a
    second but only when OCCT reaches a point where it can stop. An app that must react at once
    calls stl2stp_scene_destroy: it is allowed during a load, cancels it, and the memory is freed when
-   the load returns. After destroy the other functions must not be called with that scene, and
+   the load returns. "During" starts when get_info shows a stage after WAITING: a load that is still
+   on its way to a background thread would use a destroyed scene, so wait for that or for the load to
+   return. After destroy the other functions must not be called with that scene, and
    returned pointers are invalid.
 
    Results of a load. STL2STP_OK; STL2STP_WARNING_PARTIAL: usable, but faces, parts, colours or
@@ -138,12 +142,15 @@ stl2stp_status stl2stp_read_step(stl2stp_handle* handle, const char* path,
      IO         the file cannot be opened or read
      TRUNCATED  the file stops before its end marker
      FORMAT     not STEP, or damaged beyond use
-     EMPTY      no surfaces to display
-     TOO_LARGE  over max_file_bytes or max_triangles
+     EMPTY      no surfaces to display; external_files_missing > 0 = they are in other files
+     TOO_LARGE  over max_file_bytes or max_triangles, or an assembly of more than 200,000 parts
+     BUSY       see Threads
      MEMORY     over max_memory_bytes, or out of memory
      CANCELLED  stl2stp_scene_cancel or stl2stp_scene_destroy
      OCCT       the geometry cannot be processed, or this build has no OCCT
-   After an error, meshes that were already ready stay readable.
+   After an error, meshes that were already ready stay readable and the others are FAILED.
+
+   Other files are never opened, even if this one refers to them.
 
    A damaged file can still crash or stall OCCT. Files are checked first and damaged faces are left
    out, but an app should remember which file it is opening, and offer to give up when `activity`
@@ -186,9 +193,9 @@ typedef struct stl2stp_scene_info {
     uint32_t parts_ready;
     uint32_t parts_failed;
     uint32_t parts_without_surfaces; /* only curves or points; not in the nodes, not counted as missing */
-    uint32_t external_files_missing; /* parts stored in other files are not shown */
+    uint32_t external_files_missing; /* other files with parts of this one; they are never opened */
     uint64_t faces;            /* CAD faces in the file */
-    uint64_t faces_missing;    /* damaged or impossible to mesh; repeated parts count once */
+    uint64_t faces_missing;    /* damaged, or impossible to convert or mesh; repeated parts count once */
     uint64_t triangles;        /* in memory, repeated parts count once */
     uint64_t triangles_displayed;    /* repeated parts count every time */
     int32_t colors_missing;    /* 1 = some or all colours in the file are damaged and were not read */

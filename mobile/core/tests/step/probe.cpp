@@ -94,6 +94,7 @@ public:
 private:
     void look() {
         stl2stp_scene_info info{};
+        const bool no_error = *stl2stp_scene_error(scene_) == 0; // first: the load may end between the two calls
         require(stl2stp_scene_get_info(scene_, &info) == STL2STP_OK, "info is always available");
         require(info.progress >= progress_ && info.progress <= 1 && info.stage >= stage_, "progress never goes back");
         progress_ = info.progress;
@@ -101,7 +102,7 @@ private:
         stl2stp_scene_node node{};
         stl2stp_scene_mesh mesh{};
         if (info.stage < STL2STP_SCENE_MESHING) {
-            require(info.nodes == 0 && *info.schema == 0 && *stl2stp_scene_error(scene_) == 0, "nothing is published early");
+            require(info.nodes == 0 && *info.schema == 0 && no_error, "nothing is published early");
             return;
         }
         taken_.resize(info.meshes);

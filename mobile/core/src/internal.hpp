@@ -51,6 +51,9 @@ struct Mesh {
     bool original_weld_required = false;
 };
 
+// Throws if OCCT is held by a cancelled STEP load that does not stop. For everyone who waits for exchange_mutex.
+void check_exchange_stuck();
+
 struct Error : std::runtime_error {
     stl2stp_status status;
     Error(stl2stp_status code, const std::string& message)

@@ -12,6 +12,7 @@
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
 #include <BRepPrimAPI_MakeTorus.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Builder.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <Geom_BSplineCurve.hxx>
@@ -58,10 +59,10 @@ void write(const Handle_Document& document, const std::string& path, const char*
     }
 }
 
-void write(const TopoDS_Shape& shape, const std::string& path, const char* unit = "MM") {
+void write(const TopoDS_Shape& shape, const std::string& path, const char* unit = "MM", const char* schema = "AP214IS") {
     const auto document = new_document();
     XCAFDoc_DocumentTool::ShapeTool(document->Main())->AddShape(shape, false);
-    write(document, path, "AP214IS", unit);
+    write(document, path, schema, unit);
 }
 
 TopLoc_Location at(double x, double y, double z) {
@@ -196,6 +197,34 @@ TopoDS_Shape vase(double size) { // spline profile turned around Z
     return BRepPrimAPI_MakeRevol(BRepBuilderAPI_MakeEdge(curve).Shape(), gp::OZ()).Shape();
 }
 
+Handle_Document external() { // two uses of a cube that is written to a file of its own
+    const auto document = new_document();
+    const auto shapes = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+    const TDF_Label cube = shapes->AddShape(BRepPrimAPI_MakeBox(10, 10, 10).Shape(), false), top = shapes->NewShape();
+    TDataStd_Name::Set(cube, "cube");
+    shapes->AddComponent(top, cube, at(0, 0, 0));
+    shapes->AddComponent(top, cube, at(30, 0, 0));
+    shapes->UpdateAssemblies();
+    return document;
+}
+
+Handle_Document shared_body(int count) { // different parts that contain the same body
+    const auto document = new_document();
+    const auto shapes = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+    const TopoDS_Shape shared = vase(1);
+    const TDF_Label top = shapes->NewShape();
+    BRep_Builder builder;
+    for (int i = 0; i < count; ++i) {
+        TopoDS_Compound part;
+        builder.MakeCompound(part);
+        builder.Add(part, shared);
+        builder.Add(part, BRepPrimAPI_MakeBox(gp_Pnt(20, 0, 0), 1 + i * 0.01, 1, 1).Shape());
+        shapes->AddComponent(top, shapes->AddShape(part, false), at(i % 10 * 40, i / 10 * 40, 0));
+    }
+    shapes->UpdateAssemblies();
+    return document;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -230,6 +259,18 @@ int main(int argc, char** argv) {
         }
         write(shell, folder + "open_shell.step");
         write(BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, 0), gp_Pnt(10, 0, 0)).Edge()).Shape(), folder + "curves_only.step");
+
+        write(vase(1), folder + "spline.step");
+        write(shared_body(60), folder + "shared_body.step", "AP214IS");
+        STEPCAFControl_Writer parts_apart;
+        parts_apart.SetNameMode(true);
+        if (!parts_apart.Transfer(external(), STEPControl_AsIs, "external_") ||
+            parts_apart.Write((folder + "external.step").c_str()) != IFSelect_RetDone) { throw std::runtime_error("cannot write external.step"); }
+        const TopoDS_Shape box = BRepPrimAPI_MakeBox(10, 10, 10).Shape(); // exact faces and their triangles
+        BRepMesh_IncrementalMesh(box, 0.1);
+        Interface_Static::SetCVal("write.step.tessellated", "On");
+        write(box, folder + "tessellated.step", "MM", "AP242DIS");
+        Interface_Static::SetCVal("write.step.tessellated", "Off");
 
         // Enough different curved bodies to be busy for a while: limits, cancelling, progress.
         const auto heavy = new_document();

@@ -455,7 +455,10 @@ private:
 
 std::unique_lock<std::timed_mutex> exchange_lock(Progress& progress) {
     std::unique_lock<std::timed_mutex> lock(exchange_mutex, std::defer_lock);
-    while (!lock.try_lock_for(std::chrono::milliseconds(10))) { progress.check(); }
+    while (!lock.try_lock_for(std::chrono::milliseconds(10))) {
+        progress.check();
+        check_exchange_stuck();
+    }
     progress.check();
     return lock;
 }

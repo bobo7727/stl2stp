@@ -3,8 +3,15 @@
 #include <NCollection_HArray1.hxx>
 #include <NCollection_HArray2.hxx>
 #include <Standard_Transient.hxx>
+#include <StepAP214_AppliedDocumentReference.hxx>
+#include <StepAP214_AppliedExternalIdentificationAssignment.hxx>
+#include <StepAP214_DocumentReferenceItem.hxx>
 #include <StepBasic_ConversionBasedUnit.hxx>
+#include <StepBasic_Document.hxx>
+#include <StepBasic_DocumentFile.hxx>
 #include <StepBasic_NamedUnit.hxx>
+#include <StepBasic_ProductDefinition.hxx>
+#include <StepBasic_ProductDefinitionWithAssociatedDocuments.hxx>
 #include <StepData_StepModel.hxx>
 #include <StepDimTol_GeometricTolerance.hxx>
 #include <StepGeom_Axis1Placement.hxx>
@@ -14,6 +21,8 @@
 #include <StepGeom_BSplineCurveWithKnotsAndRationalBSplineCurve.hxx>
 #include <StepGeom_BSplineSurfaceWithKnots.hxx>
 #include <StepGeom_BSplineSurfaceWithKnotsAndRationalBSplineSurface.hxx>
+#include <StepGeom_BezierCurveAndRationalBSplineCurve.hxx>
+#include <StepGeom_BezierSurfaceAndRationalBSplineSurface.hxx>
 #include <StepGeom_CartesianPoint.hxx>
 #include <StepGeom_CompositeCurve.hxx>
 #include <StepGeom_CompositeCurveSegment.hxx>
@@ -33,6 +42,10 @@
 #include <StepGeom_OffsetSurface.hxx>
 #include <StepGeom_Pcurve.hxx>
 #include <StepGeom_Polyline.hxx>
+#include <StepGeom_QuasiUniformCurveAndRationalBSplineCurve.hxx>
+#include <StepGeom_QuasiUniformSurfaceAndRationalBSplineSurface.hxx>
+#include <StepGeom_RationalBSplineCurve.hxx>
+#include <StepGeom_RationalBSplineSurface.hxx>
 #include <StepGeom_RectangularTrimmedSurface.hxx>
 #include <StepGeom_SeamCurve.hxx>
 #include <StepGeom_SphericalSurface.hxx>
@@ -42,15 +55,23 @@
 #include <StepGeom_SurfaceReplica.hxx>
 #include <StepGeom_ToroidalSurface.hxx>
 #include <StepGeom_TrimmedCurve.hxx>
+#include <StepGeom_UniformCurveAndRationalBSplineCurve.hxx>
+#include <StepGeom_UniformSurfaceAndRationalBSplineSurface.hxx>
 #include <StepGeom_Vector.hxx>
 #include <StepRepr_DefinitionalRepresentation.hxx>
 #include <StepRepr_GlobalUnitAssignedContext.hxx>
 #include <StepRepr_ItemDefinedTransformation.hxx>
+#include <StepRepr_MappedItem.hxx>
+#include <StepRepr_NextAssemblyUsageOccurrence.hxx>
+#include <StepRepr_ProductDefinitionShape.hxx>
+#include <StepRepr_RepresentationMap.hxx>
 #include <StepRepr_ShapeRepresentationRelationship.hxx>
+#include <StepRepr_ShapeRepresentationRelationshipWithTransformation.hxx>
 #include <StepShape_BrepWithVoids.hxx>
 #include <StepShape_ConnectedFaceSet.hxx>
 #include <StepShape_EdgeCurve.hxx>
 #include <StepShape_EdgeLoop.hxx>
+#include <StepShape_FaceBasedSurfaceModel.hxx>
 #include <StepShape_FaceBound.hxx>
 #include <StepShape_FaceSurface.hxx>
 #include <StepShape_GeometricSet.hxx>
@@ -60,20 +81,32 @@
 #include <StepShape_OrientedEdge.hxx>
 #include <StepShape_OrientedFace.hxx>
 #include <StepShape_PolyLoop.hxx>
+#include <StepShape_ShapeDefinitionRepresentation.hxx>
 #include <StepShape_ShapeRepresentation.hxx>
 #include <StepShape_Shell.hxx>
 #include <StepShape_ShellBasedSurfaceModel.hxx>
 #include <StepShape_VertexLoop.hxx>
 #include <StepShape_VertexPoint.hxx>
 #include <StepVisual_AnnotationOccurrence.hxx>
+#include <StepVisual_ComplexTriangulatedFace.hxx>
+#include <StepVisual_ComplexTriangulatedSurfaceSet.hxx>
+#include <StepVisual_CoordinatesList.hxx>
 #include <StepVisual_DraughtingCallout.hxx>
 #include <StepVisual_Invisibility.hxx>
 #include <StepVisual_PresentationStyleAssignment.hxx>
 #include <StepVisual_StyledItem.hxx>
 #include <StepVisual_SurfaceSideStyle.hxx>
 #include <StepVisual_SurfaceStyleUsage.hxx>
+#include <StepVisual_TessellatedShell.hxx>
+#include <StepVisual_TessellatedSolid.hxx>
+#include <StepVisual_TriangulatedFace.hxx>
+#include <StepVisual_TriangulatedSurfaceSet.hxx>
+#include <gp_XYZ.hxx>
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -132,19 +165,61 @@ private:
         return good(point) && (cartesian.IsNull() || cartesian->NbCoordinates() == 3);
     }
 
-    // Poles + degree + 1 = sum of multiplicities for open curves; periodic files may differ, so
-    // only reject what makes OCCT read outside its arrays.
-    static bool knots(const Handle<NCollection_HArray1<int>>& counts, const Handle<NCollection_HArray1<double>>& values,
-                      int degree) {
-        if (counts.IsNull() || values.IsNull() || counts->Length() != values->Length() || values->Length() < 2 ||
-            degree < 1 || degree > 100) {
+    // OCCT computes the number of knots of the other kinds of splines from these two.
+    static bool poles(int degree, int count) { return degree >= 1 && degree <= 25 && count > degree; }
+
+    // Weights of all rational splines; every class stores them the same way.
+    template <typename Rational, typename Part>
+    static bool curve_weights(const Handle<StepGeom_BSplineCurve>& value, Handle<Part> (Rational::*part)() const) {
+        const auto rational = as<Rational>(value);
+        if (rational.IsNull()) { return true; }
+        if (part && ((*rational).*part)().IsNull()) { return false; }
+        const auto weights = rational->WeightsData();
+        if (weights.IsNull() || weights->Length() != value->NbControlPointsList()) { return false; }
+        for (int i = weights->Lower(); i <= weights->Upper(); ++i) {
+            if (!weight(weights->Value(i))) { return false; }
+        }
+        return true;
+    }
+
+    template <typename Rational, typename Part>
+    static bool surface_weights(const Handle<StepGeom_BSplineSurface>& value, Handle<Part> (Rational::*part)() const) {
+        const auto rational = as<Rational>(value);
+        if (rational.IsNull()) { return true; }
+        if (part && ((*rational).*part)().IsNull()) { return false; }
+        const auto weights = rational->WeightsData();
+        const auto points = value->ControlPointsList();
+        if (weights.IsNull() || weights->ColLength() != points->ColLength() || weights->RowLength() != points->RowLength()) {
             return false;
         }
+        for (int i = weights->LowerRow(); i <= weights->UpperRow(); ++i) {
+            for (int j = weights->LowerCol(); j <= weights->UpperCol(); ++j) {
+                if (!weight(weights->Value(i, j))) { return false; }
+            }
+        }
+        return true;
+    }
+
+    // Poles + degree + 1 = sum of multiplicities for open curves; periodic files may differ, so
+    // only reject what makes OCCT read outside its arrays.
+    // For curves `points` is given: there OCCT gives up the whole part if the sum is wrong.
+    static bool knots(const Handle<NCollection_HArray1<int>>& counts, const Handle<NCollection_HArray1<double>>& values,
+                      int degree, int points = 0) {
+        if (counts.IsNull() || values.IsNull() || counts->Length() != values->Length() || values->Length() < 2 ||
+            degree < 1) {
+            return false;
+        }
+        std::int64_t sum = 0;
+        bool different = true;
         for (int i = 1; i <= values->Length(); ++i) {
             const int count = counts->Value(counts->Lower() + i - 1);
             if (count < 1 || count > degree + 1 || !(std::abs(values->Value(values->Lower() + i - 1)) < 1e9)) { return false; }
+            sum += count;
+            different = different && (i == 1 || values->Value(values->Lower() + i - 1) > values->Value(values->Lower() + i - 2));
         }
-        return true;
+        const int first = counts->First();
+        const bool fits = sum == std::int64_t{points} + degree + 1 || (first == counts->Last() && sum - first == points);
+        return !points || fits || !different; // OCCT joins equal knots, which can make them fit
     }
 
     bool placement(const Handle<StepGeom_Placement>& value) {
@@ -169,20 +244,23 @@ private:
         }
         if (const auto polyline = as<StepGeom_Polyline>(value)) { return all(polyline->Points()); }
         if (const auto spline = as<StepGeom_BSplineCurve>(value)) {
-            if (!all(spline->ControlPointsList()) || spline->NbControlPointsList() < 2) { return false; }
-            const auto rational = as<StepGeom_BSplineCurveWithKnotsAndRationalBSplineCurve>(value);
+            if (!all(spline->ControlPointsList()) || !poles(spline->Degree(), spline->NbControlPointsList())) { return false; }
+            using WithKnots = StepGeom_BSplineCurveWithKnotsAndRationalBSplineCurve;
+            using Bezier = StepGeom_BezierCurveAndRationalBSplineCurve;
+            using Uniform = StepGeom_UniformCurveAndRationalBSplineCurve;
+            using Quasi = StepGeom_QuasiUniformCurveAndRationalBSplineCurve;
+            if (!curve_weights(spline, &WithKnots::RationalBSplineCurve) || !curve_weights(spline, &Bezier::RationalBSplineCurve) ||
+                !curve_weights(spline, &Uniform::RationalBSplineCurve) || !curve_weights(spline, &Quasi::RationalBSplineCurve) ||
+                !curve_weights<StepGeom_RationalBSplineCurve, StepGeom_RationalBSplineCurve>(spline, nullptr)) {
+                return false;
+            }
+            const auto rational = as<WithKnots>(value);
             if (!rational.IsNull()) {
-                const auto weights = rational->WeightsData();
-                if (weights.IsNull()) { return false; }
-                for (int i = weights->Lower(); i <= weights->Upper(); ++i) {
-                    if (!weight(weights->Value(i))) { return false; }
-                }
-                return !rational->BSplineCurveWithKnots().IsNull() && !rational->RationalBSplineCurve().IsNull() &&
-                       rational->NbWeightsData() == spline->NbControlPointsList() &&
-                       knots(rational->KnotMultiplicities(), rational->Knots(), spline->Degree());
+                return !rational->BSplineCurveWithKnots().IsNull() &&
+                       knots(rational->KnotMultiplicities(), rational->Knots(), spline->Degree(), spline->NbControlPointsList());
             }
             const auto plain = as<StepGeom_BSplineCurveWithKnots>(value);
-            return plain.IsNull() || knots(plain->KnotMultiplicities(), plain->Knots(), spline->Degree());
+            return plain.IsNull() || knots(plain->KnotMultiplicities(), plain->Knots(), spline->Degree(), spline->NbControlPointsList());
         }
         if (const auto trimmed = as<StepGeom_TrimmedCurve>(value)) {
             return good(trimmed->BasisCurve()) && !trimmed->Trim1().IsNull() && !trimmed->Trim2().IsNull() &&
@@ -232,25 +310,27 @@ private:
             return good(revolution->SweptCurve()) && good(revolution->AxisPosition());
         }
         if (const auto spline = as<StepGeom_BSplineSurface>(value)) {
-            const auto poles = spline->ControlPointsList();
-            if (poles.IsNull() || poles->ColLength() < 2 || poles->RowLength() < 2) { return false; }
-            for (int i = poles->LowerRow(); i <= poles->UpperRow(); ++i) {
-                for (int j = poles->LowerCol(); j <= poles->UpperCol(); ++j) {
-                    if (!good(poles->Value(i, j))) { return false; }
+            const auto points = spline->ControlPointsList();
+            if (points.IsNull() || !poles(spline->UDegree(), points->ColLength()) || !poles(spline->VDegree(), points->RowLength())) {
+                return false;
+            }
+            for (int i = points->LowerRow(); i <= points->UpperRow(); ++i) {
+                for (int j = points->LowerCol(); j <= points->UpperCol(); ++j) {
+                    if (!good(points->Value(i, j))) { return false; }
                 }
             }
-            const auto rational = as<StepGeom_BSplineSurfaceWithKnotsAndRationalBSplineSurface>(value);
+            using WithKnots = StepGeom_BSplineSurfaceWithKnotsAndRationalBSplineSurface;
+            using Bezier = StepGeom_BezierSurfaceAndRationalBSplineSurface;
+            using Uniform = StepGeom_UniformSurfaceAndRationalBSplineSurface;
+            using Quasi = StepGeom_QuasiUniformSurfaceAndRationalBSplineSurface;
+            if (!surface_weights(spline, &WithKnots::RationalBSplineSurface) || !surface_weights(spline, &Bezier::RationalBSplineSurface) ||
+                !surface_weights(spline, &Uniform::RationalBSplineSurface) || !surface_weights(spline, &Quasi::RationalBSplineSurface) ||
+                !surface_weights<StepGeom_RationalBSplineSurface, StepGeom_RationalBSplineSurface>(spline, nullptr)) {
+                return false;
+            }
+            const auto rational = as<WithKnots>(value);
             if (!rational.IsNull()) {
-                const auto weights = rational->WeightsData();
-                if (weights.IsNull()) { return false; }
-                for (int i = weights->LowerRow(); i <= weights->UpperRow(); ++i) {
-                    for (int j = weights->LowerCol(); j <= weights->UpperCol(); ++j) {
-                        if (!weight(weights->Value(i, j))) { return false; }
-                    }
-                }
-                return !rational->BSplineSurfaceWithKnots().IsNull() && !rational->RationalBSplineSurface().IsNull() &&
-                       weights->ColLength() == poles->ColLength() &&
-                       weights->RowLength() == poles->RowLength() &&
+                return !rational->BSplineSurfaceWithKnots().IsNull() &&
                        knots(rational->UMultiplicities(), rational->UKnots(), spline->UDegree()) &&
                        knots(rational->VMultiplicities(), rational->VKnots(), spline->VDegree());
             }
@@ -265,6 +345,55 @@ private:
         if (const auto offset = as<StepGeom_OffsetSurface>(value)) { return good(offset->BasisSurface()); }
         if (const auto replica = as<StepGeom_SurfaceReplica>(value)) {
             return good(replica->ParentSurface()) && !replica->Transformation().IsNull();
+        }
+        return true;
+    }
+
+    // Points and point numbers of a triangulated face or surface; `count` = how many points it uses.
+    template <typename Triangulated>
+    bool triangle_points(const Handle<Triangulated>& value, int& count) {
+        const auto list = value->Coordinates();
+        if (!good(list)) { return false; }
+        const int all_points = list->Points()->Length();
+        const auto normals = value->Normals();
+        if (!normals.IsNull() && normals->RowLength() != 3) { return false; }
+        count = value->NbPnindex();
+        for (int i = 1; i <= count; ++i) {
+            const int point = value->PnindexValue(i);
+            if (point < 1 || point > all_points) { return false; }
+        }
+        if (count == 0) { count = all_points; }
+        return true;
+    }
+
+    template <typename Triangulated>
+    bool triangles(const Handle<Triangulated>& value) {
+        int count = 0;
+        if (!triangle_points(value, count)) { return false; }
+        const auto corners = value->Triangles();
+        if (corners.IsNull()) { return value->NbTriangles() == 0; }
+        if (corners->RowLength() != 3) { return false; }
+        for (int i = corners->LowerRow(); i <= corners->UpperRow(); ++i) {
+            for (int j = corners->LowerCol(); j <= corners->UpperCol(); ++j) {
+                if (corners->Value(i, j) < 1 || corners->Value(i, j) > count) { return false; }
+            }
+        }
+        return true;
+    }
+
+    template <typename Triangulated>
+    bool strips(const Handle<Triangulated>& value) {
+        int count = 0;
+        if (!triangle_points(value, count)) { return false; }
+        if (value->NbTriangleStrips() == 0 && value->NbTriangleFans() == 0) { return false; }
+        for (const auto& lists : {value->TriangleStrips(), value->TriangleFans()}) {
+            for (int i = 1; !lists.IsNull() && i <= lists->Length(); ++i) {
+                const auto corners = as<NCollection_HArray1<int>>(lists->Value(lists->Lower() + i - 1));
+                if (corners.IsNull() || corners->Length() < 3) { return false; }
+                for (int k = corners->Lower(); k <= corners->Upper(); ++k) {
+                    if (corners->Value(k) < 1 || corners->Value(k) > count) { return false; }
+                }
+            }
         }
         return true;
     }
@@ -299,12 +428,29 @@ private:
         if (const auto oriented = as<StepShape_OrientedEdge>(entity)) { return good(oriented->EdgeElement()); }
         if (const auto edge = as<StepShape_Edge>(entity)) {
             const auto with_curve = as<StepShape_EdgeCurve>(entity);
-            return corner(edge->EdgeStart()) && corner(edge->EdgeEnd()) &&
-                   (with_curve.IsNull() || good(with_curve->EdgeGeometry()));
+            if (!corner(edge->EdgeStart()) || !corner(edge->EdgeEnd())) { return false; }
+            if (with_curve.IsNull() || good(with_curve->EdgeGeometry())) { return true; }
+            // The copies of the curve on its two faces are optional: a bad face must not take its neighbours along.
+            const auto on_surface = as<StepGeom_SurfaceCurve>(with_curve->EdgeGeometry());
+            if (on_surface.IsNull() || on_surface->IsKind(STANDARD_TYPE(StepGeom_SeamCurve)) || !good(on_surface->Curve3d())) { return false; }
+            with_curve->SetEdgeGeometry(on_surface->Curve3d());
+            return true;
         }
         if (const auto vertex = as<StepShape_VertexPoint>(entity)) { return in_space(vertex->VertexGeometry()); }
         if (const auto loop = as<StepShape_VertexLoop>(entity)) { return corner(loop->LoopVertex()); }
         if (const auto loop = as<StepShape_PolyLoop>(entity)) { return all(loop->Polygon()); }
+        if (const auto list = as<StepVisual_CoordinatesList>(entity)) {
+            const auto points = list->Points();
+            if (points.IsNull() || points->Length() == 0) { return false; }
+            for (int i = points->Lower(); i <= points->Upper(); ++i) {
+                const gp_XYZ& point = points->Value(i);
+                if (!sane({point.X(), point.Y(), point.Z()})) { return false; }
+            }
+        }
+        if (const auto mesh = as<StepVisual_TriangulatedFace>(entity)) { return triangles(mesh); }
+        if (const auto mesh = as<StepVisual_TriangulatedSurfaceSet>(entity)) { return triangles(mesh); }
+        if (const auto mesh = as<StepVisual_ComplexTriangulatedFace>(entity)) { return strips(mesh); }
+        if (const auto mesh = as<StepVisual_ComplexTriangulatedSurfaceSet>(entity)) { return strips(mesh); }
         return true;
     }
 
@@ -338,12 +484,178 @@ bool good_style(const Handle<StepVisual_StyledItem>& item) {
     return true;
 }
 
+// Takes the entries that are not good out of a list. Returns how many.
+template <typename Item, typename Good>
+std::uint64_t keep_good(Handle<NCollection_HArray1<Handle<Item>>>& list, const Good& good) {
+    std::vector<Handle<Item>> kept;
+    for (int i = list->Lower(); i <= list->Upper(); ++i) {
+        if (good(list->Value(i))) { kept.push_back(list->Value(i)); }
+    }
+    const std::uint64_t dropped = static_cast<std::uint64_t>(list->Length()) - kept.size();
+    if (kept.empty()) {
+        list.Nullify();
+    } else if (dropped) {
+        list = new NCollection_HArray1<Handle<Item>>(1, static_cast<int>(kept.size()));
+        for (std::size_t i = 0; i < kept.size(); ++i) { list->SetValue(static_cast<int>(i) + 1, kept[i]); }
+    }
+    return dropped;
+}
+
+// OCCT follows assemblies recursively and copies every use of every level. The number of uses can double
+// with each level, so count before it starts. An assembly inside itself counts as too deep.
+class UseCounter {
+public:
+    using Entity = const Standard_Transient*;
+    void add(Entity parent, Entity child) { children_[parent].push_back(child); }
+    // How often anything is used below and including this one.
+    double uses(Entity entity) { return visit(entity, 0).uses; }
+    double most() {
+        double result = 0;
+        for (const auto& parent : children_) { result = std::max(result, uses(parent.first)); }
+        return result;
+    }
+    int deepest() {
+        int result = 0;
+        for (const auto& parent : children_) { result = std::max(result, visit(parent.first, 0).depth); }
+        return result;
+    }
+    std::unordered_map<Entity, double> own; // more than one use for the entity itself
+
+    static constexpr int max_depth = 200;
+
+private:
+    struct Total {
+        double uses = 0;
+        int depth = 0;
+        bool open = false; // being counted: a second visit now means a loop
+    };
+    Total visit(Entity entity, int level) {
+        const auto known = totals_.find(entity);
+        if (known != totals_.end()) {
+            return known->second.open ? Total{1, max_depth + 1, false} : known->second;
+        }
+        if (level > max_depth) { return {1, max_depth + 1, false}; }
+        totals_[entity].open = true;
+        Total total;
+        const auto extra = own.find(entity);
+        total.uses = extra == own.end() ? 1 : extra->second;
+        const auto below = children_.find(entity);
+        if (below != children_.end()) {
+            for (const auto child : below->second) {
+                const Total one = visit(child, level + 1);
+                total.uses += one.uses;
+                total.depth = std::max(total.depth, one.depth + 1);
+            }
+        }
+        totals_[entity] = total;
+        return total;
+    }
+    std::unordered_map<Entity, std::vector<Entity>> children_;
+    std::unordered_map<Entity, Total> totals_;
+};
+
+void count_uses(const Handle<Interface_InterfaceModel>& model, CheckResult& result) {
+    UseCounter products, mapped;
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const Handle<Standard_Transient> entity = model->Value(i);
+        if (const auto use = as<StepRepr_NextAssemblyUsageOccurrence>(entity)) {
+            const auto parent = use->RelatingProductDefinition(), child = use->RelatedProductDefinition();
+            if (!parent.IsNull() && !child.IsNull()) { products.add(parent.get(), child.get()); }
+        } else if (const auto shape = as<StepRepr_Representation>(entity)) {
+            for (int k = 1; !shape->Items().IsNull() && k <= shape->NbItems(); ++k) {
+                const auto item = as<StepRepr_MappedItem>(shape->ItemsValue(k));
+                if (item.IsNull() || item->MappingSource().IsNull()) { continue; }
+                const auto source = item->MappingSource()->MappedRepresentation();
+                if (!source.IsNull()) { mapped.add(shape.get(), source.get()); }
+            }
+        } else if (const auto relation = as<StepRepr_ShapeRepresentationRelationship>(entity)) {
+            // Either direction can be meant; the plain kind only ties two views of one part together.
+            if (relation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation)) &&
+                !relation->Rep1().IsNull() && !relation->Rep2().IsNull()) {
+                mapped.add(relation->Rep2().get(), relation->Rep1().get());
+            }
+        }
+    }
+    result.assembly_depth = std::max(products.deepest(), mapped.deepest());
+    result.assembly_uses = std::max(products.most(), mapped.most());
+}
+
+// Files that only document the part do not belong in the picture.
+bool may_hold_geometry(const Handle<TCollection_HAsciiString>& file) {
+    if (file.IsNull() || file->IsEmpty()) { return false; }
+    const std::string name = file->ToCString();
+    const auto dot = name.rfind('.');
+    if (dot == std::string::npos) { return true; }
+    std::string ending = name.substr(dot + 1);
+    for (char& c : ending) { c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); }
+    static const std::set<std::string> documents{"pdf", "txt", "doc", "docx", "xls", "xlsx", "csv", "rtf", "htm", "html",
+                                                 "jpg", "jpeg", "png", "gif", "tif", "tiff", "bmp", "svg", "xml"};
+    return documents.count(ending) == 0;
+}
+
+// OCCT opens the files that a file names, without any of the checks here, and a file that names itself
+// for ever. Without these links it has nothing to open. Returns the names of the files left out.
+std::set<std::string> cut_external_files(const Handle<Interface_InterfaceModel>& model) {
+    std::set<std::string> files;
+    std::unordered_map<const Standard_Transient*, std::string> file_names; // AP214 keeps the name beside the file
+    const auto add = [&](const Handle<StepBasic_Document>& document) {
+        if (document.IsNull()) { return; }
+        const auto better = file_names.find(document.get());
+        if (better != file_names.end()) {
+            files.insert(better->second);
+            return;
+        }
+        for (const auto& name : {document->Name(), document->Id()}) {
+            if (name.IsNull() || name->IsEmpty()) { continue; }
+            if (may_hold_geometry(name)) { files.insert(name->ToCString()); }
+            return;
+        }
+    };
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const auto named = as<StepAP214_AppliedExternalIdentificationAssignment>(model->Value(i));
+        if (named.IsNull() || !may_hold_geometry(named->AssignedId())) { continue; }
+        const auto items = named->Items();
+        for (int k = 1; !items.IsNull() && k <= items->Length(); ++k) {
+            const auto file = items->Value(k).Value();
+            if (!file.IsNull()) { file_names[file.get()] = named->AssignedId()->ToCString(); }
+        }
+    }
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const Handle<Standard_Transient> entity = model->Value(i);
+        if (const auto reference = as<StepAP214_AppliedDocumentReference>(entity)) {
+            bool shape = false; // the reference stands for a part
+            for (int k = 1; !reference->Items().IsNull() && k <= reference->NbItems(); ++k) {
+                shape = shape || !as<StepBasic_ProductDefinition>(reference->ItemsValue(k).Value()).IsNull();
+            }
+            if (shape && !as<StepBasic_DocumentFile>(reference->AssignedDocument()).IsNull()) { add(reference->AssignedDocument()); }
+            reference->SetAssignedDocument({});
+            reference->SetItems({});
+        } else if (const auto product = as<StepBasic_ProductDefinitionWithAssociatedDocuments>(entity)) {
+            for (int k = 1; k <= product->NbDocIds(); ++k) { add(product->DocIdsValue(k)); }
+            product->SetDocIds({});
+        }
+    }
+    return files;
+}
+
 } // namespace
 
 CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
     CheckResult result;
+    result.external_files = static_cast<std::uint32_t>(cut_external_files(model).size());
+    count_uses(model, result);
     const auto step = as<StepData_StepModel>(model);
     Checker checker(model);
+    // Exact shapes that are displayed: triangles tied to one of them are only a second description of it.
+    std::set<const Standard_Transient*> exact;
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const auto shape = as<StepShape_ShapeRepresentation>(model->Value(i));
+        for (int k = 1; !shape.IsNull() && !shape->Items().IsNull() && k <= shape->NbItems(); ++k) {
+            exact.insert(shape->ItemsValue(k).get());
+            const auto body = as<StepShape_ManifoldSolidBrep>(shape->ItemsValue(k));
+            if (!body.IsNull()) { exact.insert(body->Outer().get()); }
+        }
+    }
     const auto broken = [&](const Handle<Standard_Transient>& entity) {
         if (!result.structure.empty()) { return; }
         result.structure = "#" + std::to_string(step.IsNull() ? 0 : step->IdentLabel(entity)) + " " + entity->DynamicType()->Name();
@@ -381,6 +693,18 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
                 new NCollection_HArray1<Handle<StepShape_Face>>(1, static_cast<int>(kept.size()));
             for (std::size_t k = 0; k < kept.size(); ++k) { replacement->SetValue(static_cast<int>(k) + 1, kept[k]); }
             shell->SetCfsFaces(replacement);
+        } else if (const auto mesh = as<StepVisual_TessellatedShell>(entity)) {
+            auto items = mesh->Items();
+            if (items.IsNull()) { continue; }
+            const auto dropped = keep_good(items, [&](const auto& item) { return checker.good(item); });
+            if (dropped) { mesh->SetItems(items); }
+            if (!mesh->HasTopologicalLink() || !exact.count(mesh->TopologicalLink().get())) { result.dropped_faces += dropped; }
+        } else if (const auto mesh_body = as<StepVisual_TessellatedSolid>(entity)) {
+            auto items = mesh_body->Items();
+            if (items.IsNull()) { continue; }
+            const auto dropped = keep_good(items, [&](const auto& item) { return checker.good(item); });
+            if (dropped) { mesh_body->SetItems(items); }
+            if (!mesh_body->HasGeometricLink() || !exact.count(mesh_body->GeometricLink().get())) { result.dropped_faces += dropped; }
         } else if (const auto body = as<StepShape_ManifoldSolidBrep>(entity)) {
             if (body->Outer().IsNull()) { broken(entity); }
             const auto hollow = as<StepShape_BrepWithVoids>(entity);
@@ -407,7 +731,17 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
         } else if (const auto tolerance = as<StepGeom_GeomRepContextAndGlobUnitAssCtxAndGlobUncertaintyAssCtx>(entity)) {
             if (!good_units(tolerance->GlobalUnitAssignedContext())) { broken(entity); }
         } else if (const auto shape = as<StepShape_ShapeRepresentation>(entity)) {
-            bool complete = !shape->Items().IsNull(); // no context: OCCT assumes millimetres
+            auto items = shape->Items();
+            const auto dropped = items.IsNull() ? 0 : keep_good(items, [&](const auto& item) {
+                const bool triangles = !item.IsNull() && (item->IsKind(STANDARD_TYPE(StepVisual_TessellatedFace)) ||
+                                                          item->IsKind(STANDARD_TYPE(StepVisual_TessellatedSurfaceSet)));
+                return !triangles || checker.good(item);
+            });
+            if (dropped && !items.IsNull()) {
+                shape->SetItems(items);
+                result.dropped_faces += dropped;
+            }
+            bool complete = !items.IsNull(); // no context: OCCT assumes millimetres
             for (int k = 1; complete && k <= shape->NbItems(); ++k) {
                 const auto item = shape->ItemsValue(k); // bodies are checked on their own
                 complete = !item.IsNull() && (!item->IsKind(STANDARD_TYPE(StepGeom_Placement)) || checker.good(item));
@@ -421,6 +755,78 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
         } else if (const auto hidden = as<StepVisual_Invisibility>(entity)) {
             if (hidden->InvisibleItems().IsNull()) { result.colors_damaged = true; } // read together with the colours
         }
+    }
+    return result;
+}
+
+std::vector<PartFaces> expected_faces(const Handle<Interface_InterfaceModel>& model) {
+    using Shape = Handle<StepRepr_Representation>;
+    // Representations that belong together: a part and its bodies are often tied by a plain relation.
+    std::unordered_map<const Standard_Transient*, std::vector<Shape>> tied;
+    std::vector<std::pair<Handle<Standard_Transient>, Shape>> roots;
+    std::vector<Shape> all;
+    for (int i = 1; i <= model->NbEntities(); ++i) {
+        const Handle<Standard_Transient> entity = model->Value(i);
+        if (const auto shape = as<StepShape_ShapeRepresentation>(entity)) {
+            all.push_back(shape);
+        } else if (const auto relation = as<StepRepr_ShapeRepresentationRelationship>(entity)) {
+            if (relation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation))) { continue; }
+            const auto first = relation->Rep1(), second = relation->Rep2();
+            if (first.IsNull() || second.IsNull()) { continue; }
+            tied[first.get()].push_back(second);
+            tied[second.get()].push_back(first);
+        } else if (const auto use = as<StepShape_ShapeDefinitionRepresentation>(entity)) {
+            const auto definition = as<StepRepr_PropertyDefinition>(use->Definition().Value());
+            if (definition.IsNull() || use->UsedRepresentation().IsNull()) { continue; }
+            const auto product = as<StepBasic_ProductDefinition>(definition->Definition().Value());
+            if (!product.IsNull()) { roots.emplace_back(product, use->UsedRepresentation()); }
+        }
+    }
+    if (roots.empty()) { // a bare model without product data
+        for (const auto& shape : all) { roots.emplace_back(Handle<Standard_Transient>(), shape); }
+    }
+    std::vector<PartFaces> result;
+    std::set<const Standard_Transient*> counted; // faces used by two parts count once
+    for (const auto& root : roots) {
+        PartFaces part;
+        part.product = root.first;
+        std::vector<Shape> open{root.second};
+        std::set<const Standard_Transient*> seen{root.second.get()};
+        const auto shell = [&](const Handle<StepShape_ConnectedFaceSet>& value) {
+            const auto oriented = as<StepShape_OrientedClosedShell>(value);
+            const auto faces = oriented.IsNull() ? value : Handle<StepShape_ConnectedFaceSet>(oriented->ClosedShellElement());
+            if (faces.IsNull() || faces->CfsFaces().IsNull()) { return; }
+            for (int i = 1; i <= faces->NbCfsFaces(); ++i) {
+                const auto face = faces->CfsFacesValue(i);
+                if (!face.IsNull() && counted.insert(face.get()).second) { part.faces.push_back(face); }
+            }
+        };
+        while (!open.empty()) {
+            const Shape shape = open.back();
+            open.pop_back();
+            for (const auto& other : tied[shape.get()]) {
+                if (seen.insert(other.get()).second) { open.push_back(other); }
+            }
+            for (int i = 1; !shape->Items().IsNull() && i <= shape->NbItems(); ++i) {
+                const auto item = shape->ItemsValue(i);
+                if (const auto mapped = as<StepRepr_MappedItem>(item)) {
+                    const auto source = mapped->MappingSource().IsNull() ? Shape() : mapped->MappingSource()->MappedRepresentation();
+                    if (!source.IsNull() && seen.insert(source.get()).second) { open.push_back(source); }
+                } else if (const auto body = as<StepShape_ManifoldSolidBrep>(item)) {
+                    shell(body->Outer());
+                    const auto hollow = as<StepShape_BrepWithVoids>(item);
+                    for (int k = 1; !hollow.IsNull() && k <= hollow->NbVoids(); ++k) { shell(hollow->VoidsValue(k)); }
+                } else if (const auto shells = as<StepShape_ShellBasedSurfaceModel>(item)) {
+                    for (int k = 1; k <= shells->NbSbsmBoundary(); ++k) {
+                        shell(as<StepShape_ConnectedFaceSet>(shells->SbsmBoundaryValue(k).Value()));
+                    }
+                } else if (const auto sets = as<StepShape_FaceBasedSurfaceModel>(item)) {
+                    const auto list = sets->FbsmFaces();
+                    for (int k = 1; !list.IsNull() && k <= list->Length(); ++k) { shell(list->Value(k)); }
+                }
+            }
+        }
+        if (!part.faces.empty()) { result.push_back(std::move(part)); }
     }
     return result;
 }
