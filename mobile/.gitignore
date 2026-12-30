@@ -2,6 +2,7 @@ reference/
 build/
 out/
 *.step
+!/core/tests/step/data/*.step
 *.stp
 *.igs
 *.iges

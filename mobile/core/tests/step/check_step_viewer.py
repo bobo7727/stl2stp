@@ -5,6 +5,7 @@ ctest runs it as stl2stp.step_viewer. With --public DIR (see core/tools/step-vie
 large public files and writes a table; --only-mutations tests more random damage.
 """
 import argparse
+import collections
 import concurrent.futures
 import json
 import math
@@ -62,10 +63,11 @@ class Runner:
             done = subprocess.run([str(self.probe), *map(str, options), str(path)], stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, timeout=timeout)
         except subprocess.TimeoutExpired:
-            return {"status": "TIMEOUT"}
+            return collections.defaultdict(lambda: 0, status="TIMEOUT")
         if done.returncode < 0:
-            return {"status": "CRASH", "message": "signal %d" % -done.returncode}
-        return json.loads(done.stdout.decode("utf-8", "replace").splitlines()[-1])
+            return collections.defaultdict(lambda: 0, status="CRASH", message="signal %d" % -done.returncode)
+        result = json.loads(done.stdout.decode("utf-8", "replace").splitlines()[-1])
+        return collections.defaultdict(lambda: 0, result) # a failed load has no numbers
 
     def expect(self, condition, text):
         print(("PASS  " if condition else "FAIL  ") + text, flush=True)
@@ -73,7 +75,7 @@ class Runner:
             self.problems.append(text)
 
     def expect_size(self, name, result, size, tolerance=1e-4):
-        error = max(abs(a - b) for a, b in zip(result.get("size_mm", (0, 0, 0)), size))
+        error = max(abs(a - b) for a, b in zip(result["size_mm"] or (0, 0, 0), size))
         self.expect(error <= tolerance, "%s: %s mm, error %.2g" % (name, result.get("size_mm"), error))
 
 
@@ -173,7 +175,7 @@ def check_files(run, out, cli):
     run.expect(r["status"] == "ok" and r["faces"] == 3 and r["triangles"] == 6, "open shell")
     r = run.load(DATA / "red_cube_blue_cylinder.step")
     run.expect_size("CadQuery file in metres", r, (25, 10, 10))
-    run.expect(r["unit"] == "metre" and len(r["colors"]) == 2, "CadQuery: unit metre, 2 colours")
+    run.expect(r["unit"] == "metre" and r["colors"] and len(r["colors"]) == 2, "CadQuery: unit metre, 2 colours")
 
     # Files made by our own converter.
     cube_stl(out / "own_cube.stl", 20)
