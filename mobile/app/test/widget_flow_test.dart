@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -54,10 +55,10 @@ void main() {
     final state = await makeState(prefs: {'onboardingSeen': false});
     await tester.pumpWidget(Stl2StpApp(state: state));
     await tester.pumpAndSettle();
-    expect(find.text('把 STL 转成 CAD 能打开的文件'), findsOneWidget);
+    expect(find.text('随时打开 STEP 文件查看'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboardingNext')));
     await tester.pumpAndSettle();
-    expect(find.text('三步完成'), findsOneWidget);
+    expect(find.text('怎么用'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboardingNext')));
     await tester.pumpAndSettle();
     expect(find.text('导入 STL 文件'), findsOneWidget);
@@ -65,6 +66,47 @@ void main() {
     expect(state.onboardingSeen, isTrue);
     // Demo engine shows the warning banner.
     expect(find.textContaining('演示模式'), findsOneWidget);
+  });
+
+  for (final lang in ['en', 'zh']) {
+    for (final scale in [1.0, 2.35, 3.1]) {
+      testWidgets('onboarding fits the smallest iPhone, text ×$scale ($lang)', (tester) async {
+        tester.view.physicalSize = const Size(375, 667);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(top: 20);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final state = await makeState(prefs: {'onboardingSeen': false, 'language': lang});
+        final s = await S.load(lang);
+        await tester.pumpWidget(Stl2StpApp(state: state));
+        await tester.pumpAndSettle();
+        for (final (last, next) in [('onboarding.1.body', 'common.next'), ('onboarding.2.privacy', 'common.start')]) {
+          expect(find.text(s.t('common.skip')).hitTestable(), findsOneWidget);
+          expect(find.text(s.t(next)).hitTestable(), findsOneWidget);
+          // The end of the page can be reached above the button.
+          await Scrollable.ensureVisible(tester.element(find.text(s.t(last))), alignment: 1);
+          await tester.pumpAndSettle();
+          final button = tester.getRect(find.byKey(const Key('onboardingNext')));
+          expect(tester.getRect(find.text(s.t(last))).bottom, lessThan(button.top));
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const Key('onboardingNext')));
+          await tester.pumpAndSettle();
+        }
+        expect(state.onboardingSeen, isTrue);
+      });
+    }
+  }
+
+  test('the onboarding names the buttons as they are', () {
+    for (final lang in ['en', 'zh']) {
+      final strings = {
+        for (final f in [lang, 'app_$lang'])
+          ...(jsonDecode(File('assets/i18n/$f.json').readAsStringSync()) as Map).cast<String, String>(),
+      };
+      expect(strings['onboarding.2.step1'], contains(strings['step.open']));
+      expect(strings['onboarding.2.step2'], contains(strings['home.import']));
+    }
   });
 
   testWidgets('preview → convert (demo) → done → history', (tester) async {

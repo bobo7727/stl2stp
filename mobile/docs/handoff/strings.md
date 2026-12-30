@@ -132,13 +132,13 @@
 | `licenses.occt.name` | Open CASCADE Technology (OCCT) 8.0.1 | Open CASCADE Technology (OCCT) 8.0.1 | screens/licenses_screen.dart |
 | `licenses.occt.notice` | 本 App 使用了 Open CASCADE Technology 软件库（© Open CASCADE SAS）。该库按 GNU 宽通用公共许可证（LGPL）2.1 版发布，并附 Open CASCADE 例外条款。本 App 使用未经修改的 8.0.1 版源代码，静态链接。 | This app uses the Open CASCADE Technology library (© Open CASCADE SAS). The library is distributed under the GNU Lesser General Public License (LGPL) version 2.1 with the Open CASCADE exception. This app uses the unmodified 8.0.1 source, linked statically. | screens/licenses_screen.dart |
 | `licenses.title` | 开源许可 | Open Source Licenses | screens/licenses_screen.dart |
-| `onboarding.1.body` | 导入 3D 打印常用的 STL 网格模型，转成 STEP 或 IGES，在 SolidWorks、FreeCAD 等软件里打开。输出保留网格分面，不会重建原始设计历史或参数化特征。 | Import an STL mesh and convert it to STEP or IGES to open in SolidWorks, FreeCAD and more. The output follows the mesh facets. It does not reconstruct the original design history or parametric features. | screens/onboarding_screen.dart |
-| `onboarding.1.title` | 把 STL 转成 CAD 能打开的文件 | Turn STL into files CAD can open | screens/onboarding_screen.dart |
-| `onboarding.2.privacy` | 在本机转换，不会自动上传你的模型。 | Conversion runs on your device. Your models are not uploaded automatically. | screens/onboarding_screen.dart |
-| `onboarding.2.step1` | 导入：点“导入 STL 文件”，从“文件”里选 STL | Import: tap Import STL File and pick an STL from Files | screens/onboarding_screen.dart（动态键） |
-| `onboarding.2.step2` | 预览并转换：默认设置就能用 | Preview & convert: defaults just work | screens/onboarding_screen.dart（动态键） |
+| `onboarding.1.body` | 转动、缩放模型，点一下零件就能看尺寸。也能把 STL 转成 STEP 或 IGES；输出保留网格分面，不会重建原始设计历史或参数化特征。 | Turn and zoom the model, and tap a part to see its size. You can also convert STL to STEP or IGES. The output follows the mesh facets. It does not reconstruct the original design history or parametric features. | screens/onboarding_screen.dart |
+| `onboarding.1.title` | 随时打开 STEP 文件查看 | View STEP files anywhere | screens/onboarding_screen.dart |
+| `onboarding.2.privacy` | 文件在本机处理，不会自动上传你的模型。 | Files are processed on your device. Your models are not uploaded automatically. | screens/onboarding_screen.dart |
+| `onboarding.2.step1` | 看 STEP：点“打开 STEP”，选 .step 或 .stp 文件 | View STEP: tap Open STEP File and pick a .step or .stp file | screens/onboarding_screen.dart（动态键） |
+| `onboarding.2.step2` | 转 STL：点“导入 STL 文件”，默认设置就能用 | Convert STL: tap Import STL File; defaults just work | screens/onboarding_screen.dart（动态键） |
 | `onboarding.2.step3` | 分享或存储：发到电脑或存到“文件” | Share or save: send to your computer or Files | screens/onboarding_screen.dart（动态键） |
-| `onboarding.2.title` | 三步完成 | Done in three steps | screens/onboarding_screen.dart |
+| `onboarding.2.title` | 怎么用 | How it works | screens/onboarding_screen.dart |
 | `preset.custom` | 自定义 | Custom | screens/preview_screen.dart, screens/batch_screen.dart, screens/settings_screen.dart（动态键） |
 | `preset.recommended` | 推荐 | Recommended | screens/batch_screen.dart, screens/preview_screen.dart, screens/settings_screen.dart（动态键） |
 | `preset.recommended.desc` | 速度快，适合大多数零件 | Fast, fits most parts | screens/preview_screen.dart（动态键） |

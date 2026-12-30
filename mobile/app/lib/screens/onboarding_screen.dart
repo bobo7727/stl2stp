@@ -61,15 +61,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _page1(S s, Tokens t) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+  /// Centred, and scrolls when large text does not fit on a small screen.
+  Widget _scrolling(Widget content) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight, minWidth: box.maxWidth),
+            child: Padding(padding: const EdgeInsets.all(24), child: content),
+          ),
+        ),
+      );
+
+  Widget _page1(S s, Tokens t) => _scrolling(
+        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           ExcludeSemantics(
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _box(t, Icons.change_history, 'STL'),
-              Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.arrow_forward, color: t.accent, size: 32)),
-              _box(t, Icons.view_in_ar, 'STEP / IGES'),
-            ]),
+            child: _box(t, Icons.view_in_ar, 'STEP'),
           ),
           const SizedBox(height: 40),
           Text(s.t('onboarding.1.title'),
@@ -92,10 +97,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _page2(S s, Tokens t) {
     final colors = [t.accent, t.success, t.warning];
-    final icons = [Icons.file_download_outlined, Icons.bolt, Icons.ios_share];
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final icons = [Icons.view_in_ar, Icons.file_download_outlined, Icons.ios_share];
+    return _scrolling(
+      Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('onboarding.2.title'), style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: t.label)),
         const SizedBox(height: 24),
         for (var i = 0; i < 3; i++)

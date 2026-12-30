@@ -81,15 +81,16 @@ iPad 采用两栏：左栏是首页内容，宽 340pt；右栏是预览和设置
 
 ### 4.1 引导 1　`01_onboarding_1` · `#/onboarding1`
 - 右上角“跳过”（`common.skip`）直接进入首页。
-- 插画：左边是三角网格立方体，右边是实体立方体，中间用箭头连接，下方标注“STL”和“STEP / IGES”。插画只做装饰，VoiceOver 跳过。
-- 标题用 Large Title（`onboarding.1.title`：把 STL 变成可编辑的 CAD 文件）；正文用 Body，次要色（`onboarding.1.body`）。
+- 插画：一个 STEP 模型图标（和首页“打开 STEP”相同），下方标注“STEP”。插画只做装饰，VoiceOver 跳过。
+- 标题用 Large Title（`onboarding.1.title`：随时打开 STEP 文件查看）；正文用 Body，次要色（`onboarding.1.body`）。
 - 页码点：2 个，当前页的点拉长显示。
 - 主按钮“下一步”。支持左右滑动翻页。
 
 ### 4.2 引导 2　`02_onboarding_2` · `#/onboarding2`
-- 标题“三步完成”。
-- 3 行步骤，每行一个彩色图标块（44pt）加步骤序号和文案：`onboarding.2.step1/2/3`。
-- 蓝色信息条，配锁图标：“所有文件都在手机本地处理，不会上传。”
+- 标题“怎么用”（`onboarding.2.title`）。
+- 3 行步骤，每行一个彩色图标块（44pt）加文案：`onboarding.2.step1/2/3`，依次是看 STEP、转 STL、分享或存储。前两个图标和首页两张卡片相同。
+- 蓝色信息条，配锁图标：“文件在本机处理，不会自动上传你的模型。”（`onboarding.2.privacy`）
+- 两页在小屏大字号下放不下时可以上下滚动，底部按钮始终可见。
 - 主按钮“开始使用”。点击后记下“已看过引导”，以后不再显示。
 
 ### 4.3 首页　`04_home` · `#/home`；空状态 `03_home_empty` · `#/home?empty=1`
