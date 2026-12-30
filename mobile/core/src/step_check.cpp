@@ -688,6 +688,13 @@ std::set<std::string> cut_external_files(const Handle<Interface_InterfaceModel>&
             if (!file.IsNull()) { file_names[file.get()] = named->AssignedId()->ToCString(); }
         }
     }
+    bool documents = false; // most files have none
+    for (int i = 1; i <= model->NbEntities() && !documents; ++i) {
+        const Handle<Standard_Transient> entity = model->Value(i);
+        documents = !as<StepAP214_AppliedDocumentReference>(entity).IsNull() ||
+                    !as<StepBasic_ProductDefinitionWithAssociatedDocuments>(entity).IsNull();
+    }
+    if (!documents) { return files; }
     const auto empty = empty_parts(model);
     // A file can hang on the part through a product of its own: reference, document, product, file.
     std::unordered_map<const Standard_Transient*, bool> wanted; // such a document: for an empty part?
