@@ -80,7 +80,8 @@ final class OpenedFiles {
       NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &refused) { readable in
         do { try files.copyItem(at: readable, to: copy) } catch { failed = error }
       }
-      if let error = refused ?? failed { throw error }
+      if let refused = refused { throw refused }
+      if let failed = failed { throw failed }
       return copy
     } catch {
       NSLog("STL2STP: opened file not taken over: %@", error.localizedDescription)
