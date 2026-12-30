@@ -144,6 +144,7 @@ class FormatTag extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: step ? t.infoBg : t.warnBg, borderRadius: BorderRadius.circular(8)),
       child: Text(label,
+          textScaler: TextScaler.noScaling, // a badge of fixed size
           style: TextStyle(fontSize: size * 0.24, fontWeight: FontWeight.w700, color: step ? t.infoFg : t.warnFg)),
     );
   }
