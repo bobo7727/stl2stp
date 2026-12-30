@@ -21,6 +21,7 @@ abstract final class StepStatus {
   static const internal = -8;
   static const truncated = -9;
   static const tooLarge = -10;
+  static const busy = -12;
 
   static bool usable(int status) => status == ok || status == partial;
 }

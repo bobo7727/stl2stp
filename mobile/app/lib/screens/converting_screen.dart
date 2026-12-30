@@ -153,6 +153,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
       CoreStatus.errorCancelled => ErrorKind.cancelled,
       CoreStatus.errorFreeLimit => ErrorKind.freeLimit,
       CoreStatus.errorBusy => ErrorKind.busy,
+      CoreStatus.errorStuck => ErrorKind.restart,
       CoreStatus.errorMemory => ErrorKind.memory,
       CoreStatus.errorEmpty => ErrorKind.empty,
       CoreStatus.errorFormat => ErrorKind.format,
@@ -180,6 +181,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
             case ErrorKind.io:
             case ErrorKind.generic:
             case ErrorKind.busy:
+            case ErrorKind.restart:
               _retry(ctx, model, settings);
             default:
               pickStl(ctx).then((path) {

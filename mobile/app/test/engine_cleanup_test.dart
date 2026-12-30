@@ -192,6 +192,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a STEP file that cannot be stopped blocks the conversion: says to restart the app', (tester) async {
+      await pump(tester, DemoEngine(stepDelay: Duration.zero, failWith: CoreStatus.errorStuck));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('请重新启动 App'), findsOneWidget);
+      expect(find.text('重试'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('leaving the converting page (iPad: another file opened) cancels the conversion', (tester) async {
       final e = _TokenEngine();
       await pump(tester, e);

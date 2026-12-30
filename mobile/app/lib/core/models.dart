@@ -18,6 +18,10 @@ abstract final class CoreStatus {
   static const errorMemory = -7;
   static const errorInternal = -8;
 
+  /// A STEP file that the user has left is still being read and does not stop.
+  /// Conversions work again after the app was restarted.
+  static const errorStuck = -12;
+
   /// Dart-side only (not a core status): after simplification the mesh still
   /// has more faces than the free tier allows. [ConvertResult.facesAfterSimplify]
   /// holds the real count.

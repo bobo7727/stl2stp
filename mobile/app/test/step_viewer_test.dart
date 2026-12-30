@@ -49,7 +49,7 @@ class FakeScene implements StepScene {
   int ready = 0, activity = 0;
   Set<int> failed = {};
   bool nodesKnown = false, closed = false;
-  int facesMissing = 0;
+  int facesMissing = 0, externalFilesMissing = 0;
   StepStage stage = StepStage.reading;
 
   void finish([int status = StepStatus.ok]) {
@@ -77,6 +77,7 @@ class FakeScene implements StepScene {
         partsReady: ready,
         partsFailed: failed.length,
         facesMissing: facesMissing,
+        externalFilesMissing: externalFilesMissing,
         min: nodesKnown ? const [0, 0, 0] : null,
         max: nodesKnown ? [40.0 * count - 30, 20, 30] : null,
         unit: unit,
@@ -305,6 +306,7 @@ void main() {
       (StepStatus.tooLarge, 'The file is too large'),
       (StepStatus.memory, 'Not enough memory'),
       (StepStatus.occt, 'This model cannot be shown'),
+      (StepStatus.busy, 'Restart the app'),
     ]) {
       testWidgets('reason for error $status', (tester) async {
         final scene = FakeScene();
@@ -320,6 +322,15 @@ void main() {
         expect(key('stepCard'), findsOneWidget);
       });
     }
+
+    testWidgets('a file whose parts are all in other files says so', (tester) async {
+      final scene = FakeScene()..externalFilesMissing = 2;
+      await open(tester, [scene]);
+      scene.finish(StepStatus.empty);
+      await poll(tester);
+      expect(textOf(tester, 'stepErrorTitle'), 'The parts are in other files');
+      expect(key('stepChooseOther'), findsOneWidget);
+    });
 
     testWidgets('small iPhone, large text: the way out of an error is on the screen', (tester) async {
       final scene = FakeScene();

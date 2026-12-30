@@ -492,6 +492,8 @@ class _Failed extends StatelessWidget {
     final (kind, icon, color) = switch (result.status) {
       StepStatus.truncated => ('truncated', Icons.insert_page_break_outlined, t.danger),
       StepStatus.format => ('format', Icons.description_outlined, t.danger),
+      StepStatus.empty when controller.info.externalFilesMissing > 0 => ('external', Icons.file_copy_outlined, t.warning),
+      StepStatus.busy => ('restart', Icons.restart_alt, t.warning),
       StepStatus.empty => ('empty', Icons.view_in_ar_outlined, t.warning),
       StepStatus.io => ('io', Icons.folder_off_outlined, t.danger),
       StepStatus.tooLarge => ('too_large', Icons.zoom_out_map, t.warning),
