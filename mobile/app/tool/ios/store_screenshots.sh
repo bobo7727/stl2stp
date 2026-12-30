@@ -13,6 +13,10 @@
 # simulator rejects every SKTestSession setting when xcodebuild runs from the
 # command line (SKInternalErrorDomain Code=3), so a test purchase never returns.
 #
+# CHECK=step-viewer takes pictures of the STEP viewer instead, for review and not
+# for the store, on an iPhone, the smallest supported iPhone with large text, and
+# an iPad: build/store-screenshots/step-*/*.png. RunnerTests run in both cases.
+#
 # How it works: the app is built with integration_test/store_screenshots_test.dart
 # as entry point. That test drives the real pages and drops <name>.request into
 # $SHOTS; this script answers with a real simulator screenshot.
@@ -60,6 +64,17 @@ best = max(found)
 print(best[2])
 print("Using", best[3], best[2], "iOS", ".".join(map(str, best[0])), file=sys.stderr)
 ' "$@"
+}
+
+# The smallest iPhone that the current iOS runs on; made here if it is missing.
+small_simulator() {
+  local runtime
+  runtime="$(xcrun simctl list runtimes available -j | python3 -c '
+import json, os, sys
+wanted = os.environ.get("SIM_IOS", "")
+found = [r for r in json.load(sys.stdin)["runtimes"] if "SimRuntime.iOS" in r["identifier"] and r["version"].startswith(wanted)]
+print(max(found, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"])')"
+  xcrun simctl create "STEP small" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$runtime"
 }
 
 boot() {
@@ -135,10 +150,31 @@ take_screenshots() { # folder width height udid mode
   [ "$ok" = 1 ]
 }
 
+# One device, one start of the app. The Dart side checks the viewer and asks for pictures.
+step_pictures() { # device udid
+  local device="$1" udid="$2" ok=1
+  rm -rf "$SHOTS" "${OUT:?}/step-$device"
+  mkdir -p "$SHOTS/in" "$OUT/step-$device"
+  cp ../core/tests/step/data/*.step "$SHOTS/in/"
+  printf '%s' "$device" >"$SHOTS/enabled"
+  serve_requests "$udid" "$OUT/step-$device" &
+  server=$!
+  xcode_test "$udid" "step-$device.log" 1800 -only-testing:RunnerTests/StoreScreenshotsTests || ok=0
+  stop_server
+  cp "$SHOTS/result.txt" "$LOGS/step-$device-result.txt" 2>/dev/null || true
+  cp "$SHOTS/measurements.txt" "$LOGS/step-$device-measurements.txt" 2>/dev/null || true
+  cat "$SHOTS/result.txt" "$SHOTS/measurements.txt" 2>/dev/null || true
+  [ "$ok" = 1 ] || show_failure "step-$device.log"
+  [ "$ok" = 1 ]
+}
+
+entry=integration_test/store_screenshots_test.dart
+if [ "${CHECK:-screenshots}" = step-viewer ]; then entry=integration_test/step_viewer_test.dart; fi
+
 iphone="$(find_simulator 'iPhone 17 Pro Max' 'iPhone 16 Pro Max')"
 ipad="$(find_simulator 'iPad Pro 13-inch')"
 
-flutter build ios --config-only --simulator --debug -t integration_test/store_screenshots_test.dart
+flutter build ios --config-only --simulator --debug -t "$entry"
 echo "Building the app and RunnerTests once..."
 xcodebuild build-for-testing -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
   -sdk iphonesimulator -destination "id=$iphone" -derivedDataPath "$DERIVED" >"$LOGS/build.log" 2>&1 </dev/null ||
@@ -151,6 +187,25 @@ echo "RunnerTests..."
 xcode_test "$iphone" runner-tests.log 120 -only-testing:RunnerTests ||
   { failed="$failed RunnerTests"; show_failure runner-tests.log; }
 grep -E "Executed [0-9]+ test|Test Suite 'All tests'|Test run with" "$LOGS/runner-tests.log" || true
+
+if [ "${CHECK:-screenshots}" = step-viewer ]; then
+  step_pictures iphone "$iphone" || failed="$failed step-iphone"
+  xcrun simctl shutdown "$iphone" || true
+  small="$(small_simulator)"
+  boot "$small"
+  xcrun simctl ui "$small" content_size accessibility-large
+  step_pictures small "$small" || failed="$failed step-small"
+  xcrun simctl shutdown "$small" || true
+  boot "$ipad"
+  step_pictures ipad "$ipad" || failed="$failed step-ipad"
+  xcrun simctl shutdown "$ipad" || true
+  if [ -n "$failed" ]; then
+    echo "FAILED:$failed (pictures that were taken are still in $OUT)" >&2
+    exit 1
+  fi
+  echo "All RunnerTests passed and the STEP viewer was checked on three devices."
+  exit 0
+fi
 
 echo "iPhone screenshots..."
 take_screenshots iphone-1320x2868 1320 2868 "$iphone" iap || failed="$failed iPhone-screenshots"

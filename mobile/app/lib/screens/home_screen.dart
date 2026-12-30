@@ -7,6 +7,7 @@ import '../core/sample_mesh.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import '../state/history.dart';
+import '../step/step_screen.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/history_list.dart';
@@ -75,10 +76,13 @@ class HomeScreen extends StatelessWidget {
             InfoBanner(kind: BannerKind.warn, text: s.t('x.demo_banner')),
             const SizedBox(height: 12),
           ],
+          const _StepNote(),
           _ImportCard(onTap: () async {
             final path = await pickStl(context);
             if (path != null && context.mounted) await openModel(context, path);
           }),
+          const SizedBox(height: 12),
+          const _StepCard(),
           const SizedBox(height: 12),
           const _BatchButton(),
           const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),
@@ -175,6 +179,17 @@ class _ImportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final t = Tokens.of(context);
+    // The smallest iPhones: a low card, so that everything below it still starts
+    // on the first screen.
+    if (MediaQuery.sizeOf(context).height < 600) {
+      return _RowCard(
+        cardKey: const Key('importCard'),
+        icon: Icons.file_download_outlined,
+        title: s.t('home.import'),
+        hint: s.t('home.import_hint'),
+        onTap: onTap,
+      );
+    }
     return Material(
       color: t.surface,
       borderRadius: BorderRadius.circular(22),
@@ -201,6 +216,90 @@ class _ImportCard extends StatelessWidget {
             Text(s.t('home.import_hint'), style: TextStyle(fontSize: 13, color: t.label2)),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// Opens a STEP file to look at it. Free, without limits.
+class _StepCard extends StatelessWidget {
+  const _StepCard();
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return _RowCard(
+      cardKey: const Key('stepCard'),
+      icon: Icons.view_in_ar,
+      title: s.t('step.open'),
+      hint: s.t('step.open_hint'),
+      onTap: () => pickAndOpenStep(context),
+    );
+  }
+}
+
+class _RowCard extends StatelessWidget {
+  const _RowCard({required this.cardKey, required this.icon, required this.title, required this.hint, required this.onTap});
+  final Key cardKey;
+  final IconData icon;
+  final String title;
+  final String hint;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final t = Tokens.of(context);
+    return Material(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        key: cardKey,
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: t.accent.withValues(alpha: 0.35), width: 1.5),
+          ),
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(11)),
+              child: Icon(icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: t.label)),
+                const SizedBox(height: 2),
+                Text(hint, style: TextStyle(fontSize: 13, color: t.label2)),
+              ]),
+            ),
+            Icon(Icons.chevron_right, color: t.label3),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The app ended while it was opening a STEP file: says which one, once.
+class _StepNote extends StatelessWidget {
+  const _StepNote();
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final state = AppScope.of(context);
+    final name = state.stepClosedLastTime;
+    if (name == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InfoBanner(
+        key: const Key('stepClosedNote'),
+        kind: BannerKind.warn,
+        text: s.t('step.closed_last_time', {'name': name}),
+        action: s.t('common.ok'),
+        onAction: state.closeStepNote,
       ),
     );
   }
@@ -292,10 +391,13 @@ class _SplitHome extends StatelessWidget {
           InfoBanner(kind: BannerKind.warn, text: s.t('x.demo_banner')),
           const SizedBox(height: 12),
         ],
+        const _StepNote(),
         _ImportCard(onTap: () async {
           final path = await pickStl(context);
           if (path != null && context.mounted) await openModel(context, path);
         }),
+        const SizedBox(height: 12),
+        const _StepCard(),
         const SizedBox(height: 12),
         const _BatchButton(),
         const ProCard(id: 'home', titleKey: 'pro.card.title', bodyKey: 'pro.card.body', margin: EdgeInsets.only(top: 12)),

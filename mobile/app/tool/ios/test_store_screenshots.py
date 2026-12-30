@@ -35,6 +35,11 @@ with open(os.environ['MOCK_LOG'], 'a') as log:
 shots = pathlib.Path(os.environ['SHOTS'])
 if name == 'xcrun' and args[:3] == ['simctl', 'list', 'devices']:
     print(os.environ['MOCK_DEVICES'])
+if name == 'xcrun' and args[:3] == ['simctl', 'list', 'runtimes']:
+    print(json.dumps({'runtimes': [{'identifier': 'com.apple.CoreSimulator.SimRuntime.' + i, 'version': v}
+                                   for i, v in (('iOS-18-6', '18.6'), ('iOS-26-2', '26.2'), ('tvOS-26-5', '26.5'))]}))
+if name == 'xcrun' and args[:2] == ['simctl', 'create']:
+    print('MADE-' + args[-1].rsplit('.', 1)[-1])
 if name == 'xcrun' and args[:2] == ['simctl', 'io']:
     pathlib.Path(args[-1]).write_bytes(b'png ' + args[2].encode())
 if name == 'xcodebuild' and 'test-without-building' in args:
@@ -42,6 +47,15 @@ if name == 'xcodebuild' and 'test-without-building' in args:
         assert not (shots / 'enabled').exists()
         sys.exit(int(os.environ.get('MOCK_UNIT_STATUS', '0')))
     mode = (shots / 'enabled').read_text()
+    if mode in ('iphone', 'small', 'ipad'):
+        assert (shots / 'in/winch.step').is_file()
+        request = shots / '01-home.request'
+        request.write_text('')
+        while request.exists():
+            time.sleep(0.02)
+        failed = os.environ.get('MOCK_STEP_FAILS') == mode
+        (shots / 'result.txt').write_text('timeout' if failed else 'ok')
+        sys.exit(65 if failed else 0)
     assert (shots / 'in/gear.stl').is_file()
     flaky = pathlib.Path(os.environ['MOCK_LOG'] + '.failed')
     if os.environ.get('MOCK_FLAKY') and not flaky.exists():
@@ -115,6 +129,30 @@ class StoreScreenshotsScriptTest(unittest.TestCase):
 
     def logged_runs(self):
         return [args for name, args in self.calls if name == "xcodebuild" and "test-without-building" in args]
+
+    def step_data(self):
+        data = self.root / "mobile/core/tests/step/data"
+        data.mkdir(parents=True)
+        (data / "winch.step").write_text("ISO-10303-21;")
+
+    def test_step_viewer_on_three_devices(self):
+        self.step_data()
+        run = self.run_script(CHECK="step-viewer", SIM_IOS="26.2")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        for device in ("iphone", "small", "ipad"):
+            self.assertEqual(self.pictures("step-" + device), ["01-home.png"])
+        self.assertTrue(any("-only-testing:RunnerTests" in args for args in self.logged_runs()))
+        entry = [args for name, args in self.calls if name == "flutter"][0]
+        self.assertIn("integration_test/step_viewer_test.dart", entry)
+        large = [args for name, args in self.calls if name == "xcrun" and "content_size" in args]
+        self.assertEqual(large, [["simctl", "ui", "MADE-iOS-26-2", "content_size", "accessibility-large"]])
+
+    def test_step_viewer_failure_is_reported_and_the_others_still_run(self):
+        self.step_data()
+        run = self.run_script(CHECK="step-viewer", MOCK_STEP_FAILS="small")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("step-small", run.stderr)
+        self.assertEqual(self.pictures("step-ipad"), ["01-home.png"])
 
     def test_one_build_and_all_pictures(self):
         run = self.run_script()

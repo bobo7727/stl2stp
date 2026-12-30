@@ -17,6 +17,7 @@ import '../purchase/mock_purchase_service.dart';
 import '../purchase/purchase.dart' show tipServiceFor;
 import '../purchase/purchase_service.dart';
 import '../purchase/tip_service.dart';
+import '../step/opening_marker.dart';
 import 'history.dart';
 
 /// App-wide state: preferences, history, the conversion engine and output dir.
@@ -39,6 +40,7 @@ class AppState extends ChangeNotifier {
         background = background ?? BackgroundTasks(),
         haptics = haptics ?? Haptics() {
     _deleteWork(_inProgress); // the app was closed during a conversion
+    _stepClosedLastTime = openingMarker.take();
     _history = HistoryStore(File(p.join(outputDir.path, 'history.json')));
     final saved = _history.load();
     history = HistoryStore.matchFiles(saved, _outputs);
@@ -57,6 +59,18 @@ class AppState extends ChangeNotifier {
   /// One subfolder per running conversion, on the same volume as [_outputs].
   late final Directory _inProgress = Directory(p.join(outputDir.path, 'InProgress'));
   late List<HistoryEntry> history;
+
+  /// Which STEP file is being opened right now, in case the app does not survive it.
+  late final OpeningMarker openingMarker = OpeningMarker(outputDir);
+
+  /// The STEP file during which the app ended last time. It is never opened again
+  /// by itself; the home page says what happened until the user closes the note.
+  String? get stepClosedLastTime => _stepClosedLastTime;
+  String? _stepClosedLastTime;
+  void closeStepNote() {
+    _stepClosedLastTime = null;
+    notifyListeners();
+  }
 
   /// Store backend (mock on Linux/desktop, in_app_purchase on iOS).
   final PurchaseService purchase;

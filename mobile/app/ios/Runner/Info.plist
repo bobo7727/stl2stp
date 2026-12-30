@@ -34,6 +34,31 @@
 				</array>
 			</dict>
 		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.stl2stp.step</string>
+			<key>UTTypeDescription</key>
+			<string>STEP Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>step</string>
+					<string>stp</string>
+					<string>STEP</string>
+					<string>STP</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/step</string>
+					<string>application/step</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>STL2STP</string>

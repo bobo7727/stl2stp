@@ -1,11 +1,14 @@
 // Writes the STEP files that check_step_viewer.py needs, so none have to be stored.
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCone.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
 #include <BRepPrimAPI_MakeTorus.hxx>
@@ -31,6 +34,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -101,6 +105,89 @@ Handle_Document assembly() {
     return document;
 }
 
+TopoDS_Shape along_x(double x, double y, double z, double radius, double length) {
+    return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, z), gp::DX()), radius, length).Shape();
+}
+
+// Straight-sided prism along X. The outline goes round the X axis: radius and angle of each corner.
+template <class Outline>
+TopoDS_Shape prism_x(int corners, double thickness, Outline outline) {
+    BRepBuilderAPI_MakePolygon polygon;
+    for (int i = 0; i < corners; ++i) {
+        const auto [radius, angle] = outline(i);
+        polygon.Add(gp_Pnt(0, radius * std::cos(angle), radius * std::sin(angle)));
+    }
+    polygon.Close();
+    return BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(polygon.Wire()).Face(), gp_Vec(thickness, 0, 0)).Shape();
+}
+
+TopoDS_Shape gear_wheel() { // 24 teeth, 72 mm across, 10 mm thick
+    const double pi = std::acos(-1.0);
+    TopoDS_Shape gear = prism_x(24 * 4, 10, [&](int i) {
+        const double step = 2 * pi / 24, offset[] = {0, 0.18, 0.5, 0.68};
+        return std::pair(i % 4 == 1 || i % 4 == 2 ? 36.0 : 29.0, (i / 4 + offset[i % 4]) * step);
+    });
+    gear = BRepAlgoAPI_Cut(gear, along_x(-1, 0, 0, 8, 12)).Shape();
+    for (int i = 0; i < 6; ++i) {
+        gear = BRepAlgoAPI_Cut(gear, along_x(-1, 19 * std::cos(i * pi / 3), 19 * std::sin(i * pi / 3), 5, 12)).Shape();
+    }
+    return gear;
+}
+
+// A small hand winch: 12 parts, 8 of them different. Used by the app's tests and pictures, see data/README.md.
+Handle_Document winch() {
+    const auto document = new_document();
+    const auto shapes = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+    const auto colors = XCAFDoc_DocumentTool::ColorTool(document->Main());
+    const auto cut = [](const TopoDS_Shape& a, const TopoDS_Shape& b) { return BRepAlgoAPI_Cut(a, b).Shape(); };
+    const auto fuse = [](const TopoDS_Shape& a, const TopoDS_Shape& b) { return BRepAlgoAPI_Fuse(a, b).Shape(); };
+    const auto part = [&](const TopoDS_Shape& shape, const char* name, int rgb) {
+        const TDF_Label label = shapes->AddShape(shape, false);
+        TDataStd_Name::Set(label, name);
+        colors->SetColor(label, Quantity_Color((rgb >> 16) / 255., (rgb >> 8 & 255) / 255., (rgb & 255) / 255., Quantity_TOC_sRGB),
+            XCAFDoc_ColorSurf);
+        return label;
+    };
+    const double pi = std::acos(-1.0);
+
+    TopoDS_Shape base = BRepPrimAPI_MakeBox(160, 100, 10).Shape();
+    for (const double x : {12., 148.}) {
+        for (const double y : {12., 88.}) { base = cut(base, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, -1), gp::DZ()), 4.5, 12).Shape()); }
+    }
+    TopoDS_Shape side = fuse(BRepPrimAPI_MakeBox(10, 70, 60).Shape(), along_x(0, 35, 60, 24, 10));
+    side = cut(side, along_x(-1, 35, 60, 10, 12));
+    side = cut(side, along_x(-1, 35, 22, 9, 12));
+    TopoDS_Shape drum = fuse(along_x(0, 0, 0, 16, 74), fuse(along_x(0, 0, 0, 26, 5), along_x(69, 0, 0, 26, 5)));
+    drum = cut(drum, along_x(-1, 0, 0, 8, 76));
+    const TopoDS_Shape gear = gear_wheel();
+    TopoDS_Shape arm = fuse(BRepPrimAPI_MakeBox(gp_Pnt(0, -7, 0), 8, 14, 55).Shape(), fuse(along_x(0, 0, 0, 12, 8), along_x(0, 0, 55, 9, 8)));
+    arm = cut(arm, along_x(-1, 0, 0, 8, 10));
+    const TopoDS_Shape handle = fuse(along_x(0, 0, 0, 7, 36), BRepPrimAPI_MakeSphere(gp_Pnt(36, 0, 0), 8.5).Shape());
+    gp_Trsf upright;
+    upright.SetRotation(gp_Ax1(gp::Origin(), gp::DY()), -pi / 2);
+    const TopoDS_Shape bolt = fuse(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, -10), gp::DZ()), 4, 10).Shape(),
+        prism_x(6, 6, [&](int i) { return std::pair(7.5, i * pi / 3); }).Moved(TopLoc_Location(upright)));
+
+    const TDF_Label top = shapes->NewShape();
+    TDataStd_Name::Set(top, "Hand winch");
+    const auto add = [&](const TDF_Label& label, double x, double y, double z) { shapes->AddComponent(top, label, at(x, y, z)); };
+    add(part(base, "Base plate", 0x5B6B7F), 0, 0, 0);
+    const TDF_Label wall = part(side, "Side plate", 0x3F7FBF);
+    add(wall, 30, 15, 10);
+    add(wall, 120, 15, 10);
+    add(part(along_x(0, 0, 0, 8, 174), "Shaft", 0xC4CAD2), -2, 50, 70);
+    add(part(drum, "Drum", 0xE08A3C), 43, 50, 70);
+    add(part(gear, "Gear, 24 teeth", 0xD9B44A), 134, 50, 70);
+    add(part(arm, "Crank arm", 0x4E9F6E), 160, 50, 70);
+    add(part(handle, "Handle", 0xB5483A), 168, 50, 125);
+    const TDF_Label screw = part(bolt, "Bolt M8", 0x8A929C);
+    for (const double x : {12., 148.}) {
+        for (const double y : {12., 88.}) { add(screw, x, y, 10); }
+    }
+    shapes->UpdateAssemblies();
+    return document;
+}
+
 TopoDS_Shape vase(double size) { // spline profile turned around Z
     NCollection_Array1<gp_Pnt> points(1, 6);
     const double radius[] = {5, 9, 6, 4, 7, 8};
@@ -123,6 +210,8 @@ int main(int argc, char** argv) {
         write(assembly(), folder + "assembly_ap214.step", "AP214IS");
         write(assembly(), folder + "assembly_ap242.step", "AP242DIS");
         write(assembly(), folder + "assembly_inch.step", "AP214IS", "INCH");
+        write(winch(), folder + "winch.step", "AP214IS");
+        write(gear_wheel(), folder + "gear.step", "INCH");
         write(BRepPrimAPI_MakeBox(25.4, 25.4, 25.4).Shape(), folder + "one_inch.step", "INCH");
 
         BRep_Builder builder;

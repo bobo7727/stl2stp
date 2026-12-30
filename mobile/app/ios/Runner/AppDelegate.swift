@@ -17,6 +17,9 @@ import os
     GeneratedPluginRegistrant.register(with: self)
     // Start the one StoreKit 2 transaction listener as early as possible.
     Task { await StoreCoordinator.shared.begin() }
+    if let registrar = registrar(forPlugin: "Stl2StpStepView") {
+      registrar.register(StepViewFactory(messenger: registrar.messenger()), withId: "stl2stp/step_view")
+    }
     let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
     installNativeChannels()
     installStoreChannel()
@@ -81,10 +84,24 @@ import os
       switch call.method {
       case "available":
         result(Int(os_proc_available_memory()))
+      case "used":
+        result(Self.memoryInUse())
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  /// What iOS counts against this app's memory limit.
+  private static func memoryInUse() -> Int? {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let status = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    return status == KERN_SUCCESS ? Int(info.phys_footprint) : nil
   }
 
   private func beginBackgroundTask(name: String) -> Int? {

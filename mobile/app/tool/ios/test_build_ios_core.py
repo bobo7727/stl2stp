@@ -51,6 +51,7 @@ class IosBuildScriptTest(unittest.TestCase):
                 "app/tool/ios/core_symbols.py",
                 "app/tool/ios/check_ios_binary.py",
                 "app/lib/core/ffi/bindings.dart",
+                "app/lib/core/ffi/scene_bindings.dart",
                 "core/include/stl2stp/stl2stp.h",
             ):
                 target = mobile / relative

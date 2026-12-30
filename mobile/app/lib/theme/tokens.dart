@@ -23,10 +23,11 @@ class Tokens extends ThemeExtension<Tokens> {
     required this.viewerTop,
     required this.viewerBottom,
     required this.mesh,
+    required this.modelEdge,
   });
 
   final Color accent, success, warning, danger, bg, surface, surface2, fill, label, label2, label3, separator;
-  final Color warnBg, warnFg, infoBg, infoFg, viewerTop, viewerBottom, mesh;
+  final Color warnBg, warnFg, infoBg, infoFg, viewerTop, viewerBottom, mesh, modelEdge;
 
   static const light = Tokens(
     accent: Color(0xFF007AFF),
@@ -48,6 +49,7 @@ class Tokens extends ThemeExtension<Tokens> {
     viewerTop: Color(0xFFEEF2F8),
     viewerBottom: Color(0xFFDCE3EE),
     mesh: Color(0xFF6E91CD),
+    modelEdge: Color(0xFF2A3340),
   );
 
   static const dark = Tokens(
@@ -70,6 +72,7 @@ class Tokens extends ThemeExtension<Tokens> {
     viewerTop: Color(0xFF1E2430),
     viewerBottom: Color(0xFF111419),
     mesh: Color(0xFF7896C8),
+    modelEdge: Color(0xFF05070A),
   );
 
   static Tokens of(BuildContext context) => Theme.of(context).extension<Tokens>()!;

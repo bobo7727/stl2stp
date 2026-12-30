@@ -3,6 +3,7 @@
 # workflow ios-store-screenshots: simulator only, no signing, no upload to Apple,
 # no secrets. Manual.
 #
+# With check = step-viewer the pictures are those of the STEP viewer, for review.
 # With check = core-size it does something else instead: builds the core for a device and
 # an unsigned app, and prints how much the STEP viewer functions add to the app.
 name: iOS store screenshots
@@ -12,7 +13,7 @@ on:
     inputs:
       check:
         type: choice
-        options: [screenshots, core-size]
+        options: [screenshots, step-viewer, core-size]
         default: screenshots
 
 permissions:
@@ -80,6 +81,8 @@ jobs:
           key: ${{ steps.occt.outputs.cache-primary-key }}
 
       - name: RunnerTests and all screenshots
+        env:
+          CHECK: ${{ inputs.check }}
         run: bash tool/ios/store_screenshots.sh
 
       - name: Upload screenshots and logs
