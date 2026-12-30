@@ -14,6 +14,7 @@
 #include <StepBasic_ProductDefinitionFormation.hxx>
 #include <StepBasic_ProductOrFormationOrDefinition.hxx>
 #include <StepBasic_ProductDefinition.hxx>
+#include <StepBasic_ProductDefinitionRelationship.hxx>
 #include <StepBasic_ProductDefinitionWithAssociatedDocuments.hxx>
 #include <StepData_StepModel.hxx>
 #include <StepDimTol_GeometricTolerance.hxx>
@@ -851,6 +852,10 @@ CheckResult check_model(const Handle<Interface_InterfaceModel>& model) {
         } else if (const auto color = as<StepVisual_PreDefinedColour>(entity)) {
             const auto item = color->GetPreDefinedItem(); // OCCT compares its name with red, green, ...
             if (item.IsNull() || item->Name().IsNull()) { result.colors_damaged = true; }
+        } else if (const auto use = as<StepBasic_ProductDefinitionRelationship>(entity)) {
+            if (use->HasDescription() && use->Description().IsNull()) { // OCCT names the part after it, unchecked
+                use->SetDescription(new TCollection_HAsciiString(""));
+            }
         } else if (const auto hidden = as<StepVisual_Invisibility>(entity)) {
             if (hidden->InvisibleItems().IsNull()) { result.colors_damaged = true; } // read together with the colours
         }

@@ -469,6 +469,17 @@ def check_review(run, out):
     r = load("assembly_ring", inside(lines, "#999999 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('r','n','',#%s,#%s,$);" % (last[1], last[0])))
     run.expect(r["status"] not in BAD, "an assembly inside itself -> %s: %s" % (r["status"], r["message"]))
 
+    # A use of a part whose description cannot be read
+    lines = stacked_assembly(cube, 1, 1)
+    for name, value in (("list", "()"), ("number", "1."), ("missing_entity", "#999999"), ("none", "$"), ("text", "'d'")):
+        expect("use_description_" + name, replace_once(lines, r"(= NEXT_ASSEMBLY_USAGE_OCCURRENCE\('[^']*','n',)''", r"\g<1>" + value),
+               "ok", parts=1, triangles=12)
+
+    # A byte order mark before the first word, as some editors write it
+    (folder / "byte_order_mark.step").write_bytes(b"\xef\xbb\xbf" + cube.encode("latin-1"))
+    r = run.load(folder / "byte_order_mark.step", timeout=30)
+    run.expect(r["status"] == "ok" and r["triangles"] == 12 and r["schema"], "byte order mark -> %s: %s" % (r["status"], r["message"]))
+
     # The same body in different parts: one thread per body.
     for i in range(5):
         r = run.load(out / "shared_body.step")

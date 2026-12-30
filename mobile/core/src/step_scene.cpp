@@ -351,8 +351,11 @@ protected:
             if (count <= 0) { return traits_type::eof(); }
             read_ += static_cast<double>(count);
             report_(std::min(1.0, read_ / std::max(1.0, size_)));
+            const char* const end = block_.data() + count;
+            // Some programs start with a UTF-8 byte order mark, which OCCT takes for damage.
+            const bool mark = read_ == static_cast<double>(count) && count >= 3 && std::equal(end - count, end - count + 3, "\xEF\xBB\xBF");
             clean_.clear();
-            cleaner_.add(block_.data(), block_.data() + count, clean_);
+            cleaner_.add(end - count + (mark ? 3 : 0), end, clean_);
         } while (clean_.empty()); // nothing but a comment
         setg(&clean_[0], &clean_[0], &clean_[0] + clean_.size());
         return traits_type::to_int_type(clean_[0]);
