@@ -1,6 +1,6 @@
 # 界面文案全表（自动生成，请勿手改）
 
-> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 367 个键（设计稿表 177 + App 专用 190）。
+> 由 `python3 app/tool/gen_ui_docs.py` 从 `app/assets/i18n/{zh,en,app_zh,app_en}.json` 生成，共 458 个键（设计稿表 177 + App 专用 281）。
 > “使用位置”是 `app/lib` 里以字符串字面量出现该键的文件；`preset.${p.name}`、`help.$id.title`、`converting.stage.${st.name}` 这类拼接键标为“动态键”。“—”表示没有直接引用：多数是设计稿为 iOS 原生分享面板等预留的文案，或通过 `${i + 1}` 之类表达式拼出的键（如 `onboarding.2.step1..3`）。
 
 改文案：设计稿表改 `design/ui/strings_*.json` 后运行 `app/tool/sync_strings.sh`；App 专用表改 `app/tool/app_strings.py` 后运行 `python3 tool/app_strings.py`；最后重新运行本脚本。详见 [recipes.md R2](recipes.md#r2-新增或修改一条界面文案)。
@@ -35,19 +35,19 @@
 | `advanced.verify.desc` | 重新读取导出的文件，确认能正常打开 | Re-reads the exported file to make sure it opens | screens/preview_screen.dart |
 | `advanced.verify.iges_na` | IGES 暂不支持校验 | Verification is not available for IGES | screens/preview_screen.dart |
 | `app.name` | STL2STP | STL2STP | — |
-| `app.tagline` | 把 STL 网格转成 STEP / IGES | Convert STL meshes to STEP or IGES | screens/home_screen.dart |
+| `app.tagline` | 把 STL 转成 STEP / IGES，也能看 STEP 模型 | Convert STL to STEP or IGES, and view STEP models | screens/home_screen.dart |
 | `cancel.confirm.body` | 当前进度不会保留。 | Progress will be lost. | screens/converting_screen.dart |
 | `cancel.confirm.no` | 继续转换 | Keep Converting | screens/converting_screen.dart |
 | `cancel.confirm.title` | 确定要取消吗？ | Cancel conversion? | screens/converting_screen.dart |
 | `cancel.confirm.yes` | 取消转换 | Cancel Conversion | screens/converting_screen.dart |
-| `common.back` | 返回 | Back | screens/error_screen.dart |
-| `common.cancel` | 取消 | Cancel | screens/flow.dart, screens/history_screen.dart, screens/memory_dialog.dart, screens/settings_screen.dart |
-| `common.close` | 关闭 | Close | — |
+| `common.back` | 返回 | Back | screens/error_screen.dart, step/step_screen.dart |
+| `common.cancel` | 取消 | Cancel | screens/flow.dart, screens/history_screen.dart, screens/memory_dialog.dart, screens/settings_screen.dart, step/step_screen.dart |
+| `common.close` | 关闭 | Close | step/step_parts_panel.dart, step/step_screen.dart |
 | `common.done` | 完成 | Done | screens/done_screen.dart, screens/home_screen.dart |
 | `common.example` | 示例 | Example | — |
 | `common.learn_more` | 了解更多 | Learn More | — |
 | `common.next` | 下一步 | Next | screens/onboarding_screen.dart |
-| `common.ok` | 好 | OK | screens/flow.dart, screens/settings_screen.dart |
+| `common.ok` | 好 | OK | screens/flow.dart, screens/home_screen.dart, screens/settings_screen.dart |
 | `common.retry` | 重试 | Try Again | screens/error_screen.dart |
 | `common.skip` | 跳过 | Skip | screens/onboarding_screen.dart |
 | `common.start` | 开始使用 | Get Started | screens/onboarding_screen.dart |
@@ -198,7 +198,7 @@
 | `batch.cancel.title` | 停止批量转换？ | Stop the batch? | screens/batch_screen.dart |
 | `batch.cancel.yes` | 停止 | Stop | screens/batch_screen.dart |
 | `batch.count` | {n} 个文件 | {n} files | screens/batch_screen.dart |
-| `batch.entry` | 选择多个文件 | Select multiple files | screens/home_screen.dart |
+| `batch.entry` | 选择多个 STL 文件 | Select multiple STL files | screens/home_screen.dart |
 | `batch.entry.pro` | Pro | Pro | widgets/pro_card.dart |
 | `batch.faces` | {faces} 个面 | {faces} faces | screens/batch_screen.dart |
 | `batch.finish` | 完成 | Done | screens/batch_screen.dart |
@@ -234,6 +234,8 @@
 | `error.free_limit.action` | 返回设置 | Back to Settings | screens/error_screen.dart |
 | `error.free_limit.body` | 减面后模型仍有 {faces} 个面，免费版最多转换 {limit} 个面。没有生成文件。请进一步减少面数，或升级 Pro。 | After reducing, the model still has {faces} faces. Free conversion covers up to {limit}. No file was written. Reduce further, or get Pro. | screens/error_screen.dart（动态键） |
 | `error.free_limit.title` | 简化后仍超过免费上限 | Still over the free limit after reducing | screens/error_screen.dart（动态键） |
+| `error.restart.body` | 之前打开的 STEP 文件还在读取，停不下来，转换要等它结束。请完全关闭 App 再打开，然后重新转换。 | A STEP file you opened earlier is still being read and cannot be stopped, so the conversion cannot start. Close the app completely, open it again and convert once more. | screens/error_screen.dart（动态键） |
+| `error.restart.title` | 请重新启动 App | Restart the app | screens/error_screen.dart（动态键） |
 | `est.range_minutes` | 约 {lo}–{hi} 分钟 | {lo}–{hi} min | core/estimate.dart |
 | `est.range_seconds` | 约 {lo}–{hi} 秒 | {lo}–{hi} s | core/estimate.dart |
 | `est.range_seconds_minutes` | 约 {lo} 秒–{hi} 分钟 | {lo} s–{hi} min | core/estimate.dart |
@@ -252,7 +254,7 @@
 | `help.faq.q5` | IGES 里写的中文作者名不见了？ | Chinese text disappeared from IGES file info | screens/help_screen.dart（动态键） |
 | `help.faq.q6` | 怎么把文件传到电脑？ | How do I get the file onto my computer? | screens/help_screen.dart（动态键） |
 | `help.faq.title` | 常见问题 | FAQ | screens/help_screen.dart |
-| `help.formats.body` | 导入：STL 网格模型，ASCII 和二进制两种都支持（3D 打印、扫描、建模软件常用的导出格式）。<br>导出：STEP（.step）或 IGES（.igs），两者都能被 SolidWorks、Creo、NX、Fusion 360、FreeCAD 等 CAD 软件打开。 | Import: STL mesh files, both ASCII and binary (the usual export of 3D-printing, scanning and modelling tools).<br>Export: STEP (.step) or IGES (.igs). Both open in SolidWorks, Creo, NX, Fusion 360, FreeCAD and other CAD software. | screens/help_screen.dart（动态键） |
+| `help.formats.body` | 转换：导入 STL 网格模型，ASCII 和二进制两种都支持（3D 打印、扫描、建模软件常用的导出格式），导出 STEP（.step）或 IGES（.igs），两者都能被 SolidWorks、Creo、NX、Fusion 360、FreeCAD 等 CAD 软件打开。<br>查看：STEP 文件（.step、.stp）。 | Convert: STL mesh files, both ASCII and binary (the usual export of 3D-printing, scanning and modelling tools), to STEP (.step) or IGES (.igs). Both open in SolidWorks, Creo, NX, Fusion 360, FreeCAD and other CAD software.<br>View: STEP files (.step, .stp). | screens/help_screen.dart（动态键） |
 | `help.formats.title` | 支持哪些文件 | Supported files | screens/help_screen.dart（动态键） |
 | `help.merge.body` | STL 里一个平面往往由很多三角形组成。打开“合并共面”后，同一平面上的三角形会合成一个 CAD 面：平面多的零件（机加工件、钣金、外壳）文件能小一半以上，在 CAD 里选面、测量也更方便；曲面多的模型（雕塑、扫描件）几乎没有变化，只会多花一点时间。 | In STL one flat face is usually many triangles. With merging on, triangles on the same plane become one CAD face. Parts with many flat faces (machined parts, sheet metal, housings) often shrink by half or more and are easier to select and measure in CAD. Curvy models (sculptures, scans) barely change and just take a little longer. | screens/help_screen.dart（动态键） |
 | `help.merge.title` | 合并共面 | Merge coplanar faces | screens/help_screen.dart（动态键） |
@@ -263,7 +265,7 @@
 | `help.open` | 帮助 | Help | screens/help_screen.dart, screens/home_screen.dart, screens/preview_screen.dart |
 | `help.presets.body` | 推荐：用“原版”模式，速度快，适合大多数零件。<br>文件更小：先把面数减到 50%，再把同一平面上的三角形合并成一个面，文件明显变小、CAD 里更流畅，细节略有损失。<br>更严格：用“缝合”模式把相邻面缝成实体，更严谨，通常会慢一些；一个文件里有多个零件、或“推荐”方式转出来不是实体时选它。<br>手动改了高级设置后显示为“自定义”。 | Recommended: “Original” mode. Fast, fine for most parts.<br>Smaller File: reduce faces to 50 %, then merge triangles lying on the same plane into one face. Much smaller files that are smoother in CAD, with slightly less detail.<br>Stricter: “Sewing” mode stitches neighbouring faces into a solid. More rigorous, usually somewhat slower. Use it for files with several parts, or when the recommended result is not a solid.<br>Any manual change in Advanced settings shows as “Custom”. | screens/help_screen.dart（动态键） |
 | `help.presets.title` | 三种转换方式 | The three presets | screens/help_screen.dart（动态键） |
-| `help.privacy.body` | 导入、预览和转换都在本机进行，App 不会自动上传你的模型或转换结果。转换结果保存在 App 内，删除 App 时一起删除；你分享或另存出去的文件不受影响。 | Import, preview and conversion run on your device. The app does not automatically upload your models or results. Results are kept inside the app and are removed with it. Copies you share or save elsewhere are not affected. | screens/help_screen.dart |
+| `help.privacy.body` | 导入、查看和转换都在本机进行，App 不会自动上传你的模型或转换结果。从其他 App 打开的 STEP 文件只临时复制一份，关闭后删除。转换结果保存在 App 内，删除 App 时一起删除；你分享或另存出去的文件不受影响。 | Import, viewing and conversion run on your device. The app does not automatically upload your models or results. A STEP file opened from another app is copied temporarily and the copy is deleted when you close it. Results are kept inside the app and are removed with it. Copies you share or save elsewhere are not affected. | screens/help_screen.dart |
 | `help.privacy.title` | 隐私 | Privacy | screens/help_screen.dart（动态键） |
 | `help.simplify.body` | 每个三角形都会变成一个 CAD 面，面数越多，文件越大、转换越慢，CAD 打开也越卡。减面会在尽量保持形状的前提下合并相邻三角形，比例越低文件越小，但圆角、文字等细节会变粗糙。建议先用 50% 试试；模型超过 20 万面时 App 会主动提醒。 | Every triangle becomes a CAD face. More faces mean bigger files, slower conversion and a sluggish CAD session. Simplifying merges neighbouring triangles while keeping the shape. A lower ratio gives a smaller file but coarser fillets and lettering. Try 50 % first. The app suggests it for models above 200,000 faces. | screens/help_screen.dart（动态键） |
 | `help.simplify.title` | 为什么要减少面数 | Why reduce faces? | screens/help_screen.dart（动态键） |
@@ -272,6 +274,8 @@
 | `help.title` | 使用帮助 | Help | screens/help_screen.dart, screens/settings_screen.dart |
 | `help.units.body` | STL 文件不记录单位，App 按文件里的数值原样转换，不做缩放。大多数软件导出 STL 时用毫米，所以 CAD 里打开后通常也是毫米。如果打开后大了或小了 25.4 倍，说明原文件是英寸，在 CAD 里导入时选对单位即可。 | STL files carry no units. The app converts the numbers as they are, without scaling. Most tools export STL in millimetres, so the CAD file is usually in millimetres too. If the part is 25.4 times too big or small, the STL was in inches: pick the right unit when importing into CAD. | screens/help_screen.dart（动态键） |
 | `help.units.title` | 尺寸和单位 | Size and units | screens/help_screen.dart（动态键） |
+| `help.viewer.body` | 在首页点“打开 STEP”，或者在“文件”、邮件、隔空投送等处选中 .step / .stp 文件，用分享菜单或“打开方式”选 STL2STP。正在转换时传来的文件，会在转换完成后打开。<br>单指旋转，双指缩放和移动；点一下零件可以选中，看它的尺寸，也可以只显示它或隐藏它。<br>转换得到的 STEP 可以从完成页或转换记录打开，和原 STL 的尺寸对比。相差超过最长边的 0.1%（至少 0.01 mm）时会提示。以前版本的记录没有保存 STL 尺寸，只能查看。<br>这里显示的是用于查看的近似网格，曲面零件的尺寸前会标“≈”。 | Tap Open STEP File on the home page. Or choose a .step or .stp file in Files, Mail, AirDrop or another app and pick STL2STP in the share menu or under Open With. A file that comes during a conversion opens when the conversion has finished.<br>Drag to turn, use two fingers to zoom and move. Tap a part to select it, see its size, show only this part or hide it.<br>A converted STEP file can be opened from the result page or the history and compared with the size of the STL. You are told when they differ by more than 0.1% of the longest side (0.01 mm at least). Records of earlier versions do not have the STL size and can only be viewed.<br>What you see is a mesh made for viewing. Sizes of curved parts are marked with ≈. | screens/help_screen.dart（动态键） |
+| `help.viewer.title` | 查看 STEP 文件 | Viewing STEP files | screens/help_screen.dart（动态键） |
 | `help.weld.body` | 有些软件导出 STL 时，本该是同一个点的顶点坐标差了极小的一点（例如球的极点），模型看起来是封闭的，实际上有肉眼看不见的缝，转出来就不是实体。<br>默认打开“合并重合顶点”：距离小于模型对角线百万分之一的顶点会被合成一个点，只处理缝隙边上的点，不会改动正常的薄壁和细小特征，也不会产生退化的三角形。完成页会提示“已自动修复”。<br>关掉后只合并坐标完全相同的点。 | Some programs export STL files where points that should be the same differ by a tiny amount (a sphere pole, for example). The model looks closed but has invisible gaps, so it does not become a solid.<br>Weld is on by default: vertices closer than one millionth of the model diagonal become one point. Only points on such gaps are touched; thin walls and small features are left alone and no degenerate triangles are created. The done screen then says the input was repaired.<br>Turn it off to join only identical coordinates. | screens/help_screen.dart（动态键） |
 | `help.weld.title` | 合并重合顶点 | Weld near-coincident vertices | screens/help_screen.dart（动态键） |
 | `pro.buy` | 解锁 Pro — {price} | Unlock Pro — {price} | screens/paywall_screen.dart |
@@ -324,6 +328,93 @@
 | `settings.about.link_copied` | 无法打开浏览器，链接已复制： | Could not open the browser. The link was copied: | screens/licenses_screen.dart, screens/settings_screen.dart |
 | `settings.about.privacy_policy` | 隐私政策 | Privacy Policy | screens/settings_screen.dart |
 | `settings.about.support` | 支持与反馈 | Support & Feedback | screens/settings_screen.dart |
+| `step.annotations` | 文件里还有尺寸或标注，这里不显示。 | The file also has dimensions or notes. They are not shown here. | step/step_screen.dart |
+| `step.canvas` | {name} 的三维模型。零件可以在零件列表里选择。 | 3D model of {name}. Parts can be selected in the parts list. | step/step_screen.dart |
+| `step.canvas.one` | {name} 的三维模型。 | 3D model of {name}. | step/step_screen.dart |
+| `step.choose_other` | 选择其他文件 | Choose Another File | step/step_screen.dart |
+| `step.closed_last_time` | 上次打开“{name}”时，App 意外关闭了。这个文件可能已损坏，或者对这台设备来说太大。 | The app closed unexpectedly while opening “{name}”. The file may be damaged or too large for this device. | screens/home_screen.dart |
+| `step.compare.differs` | 与原 STL 相差 {d}（允许 {max}） | Differs from the STL by {d} ({max} allowed) | step/step_toolbar.dart |
+| `step.compare.ok` | 与原 STL 尺寸一致 | Same size as the STL | step/step_toolbar.dart |
+| `step.deselect` | 取消选择 | Clear selection | step/step_toolbar.dart |
+| `step.edges` | 边线 | Edges | step/step_toolbar.dart |
+| `step.error.empty.body` | 文件里没有实体或曲面，可能只有线条、点或文字。 | The file has no solids or surfaces. It may hold only lines, points or text. | step/step_screen.dart（动态键） |
+| `step.error.empty.title` | 没有可显示的形状 | Nothing to show | step/step_screen.dart（动态键） |
+| `step.error.external.body` | 这个文件只列出了零件，零件本身保存在另外的文件里。请让对方导出成包含全部零件的单个 STEP 文件。 | This file only lists its parts; they are stored in separate files. Ask for an export as one STEP file with everything in it. | step/step_screen.dart（动态键） |
+| `step.error.external.title` | 零件在其他文件里 | The parts are in other files | step/step_screen.dart（动态键） |
+| `step.error.format.body` | 它不是 STEP 文件，或者已经损坏。请让对方重新导出为 STEP。 | It is not a STEP file, or it is damaged. Ask for a new STEP export. | step/step_screen.dart（动态键） |
+| `step.error.format.title` | 无法读取这个文件 | This file cannot be read | step/step_screen.dart（动态键） |
+| `step.error.generic.body` | 读取时出现问题。请让对方重新导出，或换一个文件。 | Something went wrong while reading it. Ask for a new export, or choose another file. | step/step_screen.dart（动态键） |
+| `step.error.generic.title` | 无法显示这个模型 | This model cannot be shown | step/step_screen.dart（动态键） |
+| `step.error.io.body` | 文件可能已被移动或删除。请重新选择。 | It may have been moved or deleted. Choose it again. | step/step_screen.dart（动态键） |
+| `step.error.io.title` | 打不开文件 | The file cannot be opened | step/step_screen.dart（动态键） |
+| `step.error.memory.body` | 模型需要的内存超过了这台设备能提供的，所以停了下来。关闭其他 App 后可以再试。 | The model needs more memory than this device can give, so opening it was stopped. Close other apps and try again. | step/step_screen.dart（动态键） |
+| `step.error.memory.title` | 内存不足 | Not enough memory | step/step_screen.dart（动态键） |
+| `step.error.restart.body` | 上一个 STEP 文件还在读取，停不下来。请完全关闭 App 再打开，然后重试。 | The previous STEP file is still being read and cannot be stopped. Close the app completely, open it again and retry. | step/step_screen.dart（动态键） |
+| `step.error.restart.title` | 请重新启动 App | Restart the app | step/step_screen.dart（动态键） |
+| `step.error.too_large.body` | 这台设备无法流畅显示这么大的模型。 | This device cannot show a model of this size smoothly. | step/step_screen.dart（动态键） |
+| `step.error.too_large.title` | 文件太大 | The file is too large | step/step_screen.dart（动态键） |
+| `step.error.truncated.body` | 文件的结尾缺失，可能没有下载完。请重新下载，或让对方重新导出。 | The end of the file is missing. It may not have downloaded completely. Download it again, or ask for a new export. | step/step_screen.dart（动态键） |
+| `step.error.truncated.title` | 文件不完整 | The file is incomplete | step/step_screen.dart（动态键） |
+| `step.give_up` | 放弃 | Give Up | step/step_screen.dart |
+| `step.hide` | 隐藏 | Hide | step/step_toolbar.dart |
+| `step.hint.move` | 双指移动 | Two fingers to move | step/step_screen.dart |
+| `step.hint.tap` | 点一下选零件 | Tap to pick a part | step/step_screen.dart |
+| `step.hint.turn` | 单指转动 | Drag to turn | step/step_screen.dart |
+| `step.hint.zoom` | 捏合缩放 | Pinch to zoom | step/step_screen.dart |
+| `step.incoming.failed` | 文件没有传过来。请重试，或在 App 里选择它。 | The file did not arrive. Try again, or choose it in the app. | step/incoming_files.dart |
+| `step.incoming.wait` | “{name}”会在当前任务完成后打开 | “{name}” opens when this has finished | step/incoming_files.dart |
+| `step.info` | 文件信息 | File info | step/step_screen.dart |
+| `step.info.approx` | 带 ≈ 的尺寸按显示用的三角形计算，曲面处会有很小的误差。 | Sizes marked ≈ are measured on the triangles used for display, so curved shapes can be off by a little. | step/step_screen.dart |
+| `step.info.schema` | STEP 版本 | STEP version | step/step_screen.dart |
+| `step.info.triangles` | 三角形 | Triangles | step/step_screen.dart |
+| `step.info.unit` | 文件单位 | Unit in the file | step/step_screen.dart |
+| `step.info.unit_none` | 没有写 | Not given | step/step_screen.dart |
+| `step.keep_waiting` | 继续等 | Keep Waiting | step/step_screen.dart |
+| `step.low_detail` | 正以较低精度显示，曲面会粗糙一些，尺寸也不够准。 | Shown with less detail. Curves look coarser and sizes are less exact. | step/step_screen.dart |
+| `step.missing` | 文件没有完整显示。缺少：{list}。 | Not everything in this file is shown. Missing: {list}. | step/step_screen.dart |
+| `step.missing.colors` | 部分颜色 | some colors | step/step_screen.dart |
+| `step.missing.external` | 存在其他文件里的零件 {n} 个 | parts stored in other files ({n}) | step/step_screen.dart |
+| `step.missing.faces` | 损坏的面 {n} 个 | damaged faces ({n}) | step/step_screen.dart |
+| `step.missing.parts` | 零件 {n} 个 | parts ({n}) | step/step_screen.dart |
+| `step.missing.sep` | 、 | ,  | step/step_screen.dart |
+| `step.only_this` | 只看这个 | Show Only This | step/step_toolbar.dart |
+| `step.open` | 打开 STEP | Open STEP File | screens/home_screen.dart |
+| `step.open_hint` | 查看 .step 和 .stp 模型 | View .step and .stp models | screens/home_screen.dart |
+| `step.part.failed` | 无法显示 | Cannot be shown | step/step_parts_panel.dart |
+| `step.part.hide` | 隐藏 {name} | Hide {name} | step/step_parts_panel.dart |
+| `step.part.pending` | 准备中… | Preparing… | step/step_parts_panel.dart |
+| `step.part.show` | 显示 {name} | Show {name} | step/step_parts_panel.dart |
+| `step.part_n` | 零件 {n} | Part {n} | step/step_parts_panel.dart |
+| `step.parts` | 零件 | Parts | step/step_parts_panel.dart, step/step_screen.dart, step/step_toolbar.dart |
+| `step.reset` | 复位 | Reset | step/step_toolbar.dart |
+| `step.retry_low` | 降低精度重试 | Try With Less Detail | step/step_screen.dart |
+| `step.show_all` | 全部显示 | Show All | step/step_toolbar.dart |
+| `step.shown` | 已显示 {x} / 共 {y} 个零件 | {x} of {y} parts shown | step/step_screen.dart |
+| `step.size.model` | 整体尺寸 | Overall size | step/step_screen.dart, step/step_toolbar.dart |
+| `step.size.part` | 零件尺寸 | Part size | step/step_toolbar.dart |
+| `step.size.read` | X {x}，Y {y}，Z {z}，单位{unit} | X {x}, Y {y}, Z {z} {unit} | step/step_toolbar.dart |
+| `step.stage.checking` | 正在检查文件… | Checking the file… | step/step_screen.dart（动态键） |
+| `step.stage.converting` | 正在整理零件… | Arranging the parts… | step/step_screen.dart（动态键） |
+| `step.stage.meshing` | 正在准备画面… | Preparing the view… | step/step_screen.dart |
+| `step.stage.reading` | 正在读取文件… | Reading the file… | step/step_screen.dart（动态键） |
+| `step.stage.waiting` | 正在等上一个任务结束… | Waiting for the previous task to finish… | step/step_screen.dart（动态键） |
+| `step.stalled` | 已经有一会儿没有进展了。文件可能很复杂，也可能已损坏。 | No progress for a while. The file may be very complex, or damaged. | step/step_screen.dart |
+| `step.unit.in` | 英寸 | inches | step/step_toolbar.dart |
+| `step.unit.mm` | 毫米 | millimetres | step/step_toolbar.dart |
+| `step.unit.switch` | 长度单位 | Length unit | step/step_toolbar.dart |
+| `step.unit.unknown` | 文件没有写单位，这里按毫米显示。 | The file does not say its unit. Sizes assume millimetres. | step/step_screen.dart |
+| `step.view.back` | 后 | Back | step/step_toolbar.dart（动态键） |
+| `step.view.bottom` | 下 | Bottom | step/step_toolbar.dart（动态键） |
+| `step.view.corner` | 立体 | Corner | step/step_toolbar.dart（动态键） |
+| `step.view.front` | 前 | Front | step/step_toolbar.dart（动态键） |
+| `step.view.left` | 左 | Left | step/step_toolbar.dart（动态键） |
+| `step.view.right` | 右 | Right | step/step_toolbar.dart（动态键） |
+| `step.view.top` | 上 | Top | step/step_toolbar.dart（动态键） |
+| `step.view_named` | 查看 {name} | View {name} | screens/batch_screen.dart, screens/home_screen.dart |
+| `step.view_result` | 查看模型并对比尺寸 | View Model and Compare Sizes | screens/done_screen.dart |
+| `step.views` | 视图 | Views | step/step_toolbar.dart |
+| `step.visible` | 正在显示 {x} / {y} 个零件 | Showing {x} of {y} parts | step/step_toolbar.dart |
+| `step.wrong_type` | 请选择 .step 或 .stp 文件 | Choose a .step or .stp file | step/incoming_files.dart, step/step_screen.dart |
 | `support.body` | 如果 STL2STP 对你有帮助，可以自愿支持开发。每次支持都是一次性购买，可再次支持，不会自动续费；它不会解锁任何功能，也不会改变转换额度。免费版可把单个文件转换为 STEP；IGES、批量转换和超过免费面数上限的大模型需要 Pro（一次性买断，与支持是两件事）。 | If STL2STP helps you, you may support its development. Each tip is a one-time purchase and may be repeated. It does not renew automatically, unlock features, or change conversion limits. The free version converts single files to STEP; IGES, batch conversion and models over the free face limit need Pro, a separate one-time purchase. | screens/support_screen.dart |
 | `support.button` | 支持 {price} | Tip {price} | screens/support_screen.dart |
 | `support.cancelled` | 已取消 | Cancelled | screens/support_screen.dart |
@@ -338,7 +429,7 @@
 | `x.background.expired` | App 在后台停留太久，系统收回了后台时间，转换已停止。请回到 App 后重试。 | The app stayed in the background too long and the system ended its background time, so the conversion stopped. Try again with the app open. | screens/converting_screen.dart |
 | `x.clear_confirm` | 确定清空所有转换记录吗？ | Clear all conversion history? | screens/history_screen.dart |
 | `x.converting.background` | 可以切到其他 App，转换会在后台继续一小段时间 | You can switch apps; the conversion keeps running for a short while | screens/converting_screen.dart |
-| `x.copied` | 已复制 | Copied | screens/error_screen.dart |
+| `x.copied` | 已复制 | Copied | screens/error_screen.dart, step/step_test_info.dart |
 | `x.core_unavailable.body` | 正式版需要本机的 stl2stp-core 才能转换文件。这次没有加载成功，不能继续。请重新安装 App。如果仍然失败，请联系支持。 | This release needs the on-device stl2stp-core to convert files. It failed to load, so the app cannot continue. Reinstall the app. If it still fails, contact support. | screens/core_load_error_screen.dart |
 | `x.core_unavailable.title` | 转换引擎不可用 | Conversion engine unavailable | screens/core_load_error_screen.dart |
 | `x.demo_banner` | 演示模式：未找到 stl2stp-core 转换引擎，转换结果只是占位文件。 | Demo mode: stl2stp-core was not found, outputs are placeholders. | screens/home_screen.dart |
@@ -367,7 +458,7 @@
 | `x.memory.warn.title` | 这个模型可能占用很多内存 | This model may need a lot of memory | screens/memory_dialog.dart |
 | `x.not_solid` | 模型不封闭，已按曲面导出（没有实体） | The model is open, exported as surfaces (no solid) | screens/done_screen.dart |
 | `x.open_path.hint` | /path/to/model.stl | /path/to/model.stl | screens/flow.dart |
-| `x.open_path.picker_failed` | 系统文件选择器不可用，请直接输入路径。 | The system file picker is unavailable. Type a path instead. | screens/flow.dart |
+| `x.open_path.picker_failed` | 系统文件选择器不可用，请直接输入路径。 | The system file picker is unavailable. Type a path instead. | screens/flow.dart, step/step_screen.dart |
 | `x.open_path.title` | 输入 STL 文件路径 | Enter STL file path | screens/flow.dart |
 | `x.pro_name` | STL2STP Pro | STL2STP Pro | widgets/pro_card.dart |
 | `x.repaired` | 输入模型有瑕疵，已自动修复 | The input had defects and was repaired | screens/done_screen.dart |

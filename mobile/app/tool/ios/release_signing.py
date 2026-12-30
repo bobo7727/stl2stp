@@ -40,10 +40,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
-RELEASE_VERSION = "1.0.2"
-# 1.0.1 (104) is uploaded. App Store Connect is asked too; this holds even if
+RELEASE_VERSION = "1.1.0"
+# 1.0.2 (105) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
-UPLOADED_BUILD = 104
+UPLOADED_BUILD = 105
 LANGUAGES = ("en", "zh-Hans")
 ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS

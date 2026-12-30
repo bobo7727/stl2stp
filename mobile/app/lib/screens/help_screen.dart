@@ -6,7 +6,9 @@ import '../widgets/common.dart';
 
 /// Help topics in display order. Each has `help.<id>.title` / `help.<id>.body`
 /// in assets/i18n/app_*.json (tool/app_strings.py).
-const helpTopics = ['formats', 'step_iges', 'presets', 'mode', 'weld', 'merge', 'simplify', 'units', 'estimate', 'meta'];
+const helpTopics = [
+  'formats', 'viewer', 'step_iges', 'presets', 'mode', 'weld', 'merge', 'simplify', 'units', 'estimate', 'meta', //
+];
 const helpFaqCount = 6;
 
 /// Opens the help page, optionally scrolled to [topic] (one of [helpTopics],
@@ -30,7 +32,7 @@ class HelpButton extends StatelessWidget {
   }
 }
 
-/// Help page (zh/en): formats, STEP vs IGES, presets, modes, merging,
+/// Help page (zh/en): formats, the STEP viewer, STEP vs IGES, presets, modes, merging,
 /// simplification, units, estimates, file info, FAQ and privacy.
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key, this.topic});

@@ -81,7 +81,7 @@ class Fixtures(unittest.TestCase):
         env.update(changes)
         return mock.patch.dict(os.environ, env)
 
-    def project(self, build=105, version=release.RELEASE_VERSION):
+    def project(self, build=106, version=release.RELEASE_VERSION):
         root = self.tmp / "project"
         root.mkdir(exist_ok=True)
         (root / "pubspec.yaml").write_text("name: x\nversion: %s+%s\n" % (version, build))
@@ -98,7 +98,7 @@ class Fixtures(unittest.TestCase):
             return {"data": [{"attributes": {"version": str(latest)}}]}
         return fetch
 
-    def preflight(self, latest=104, build=105, **env):
+    def preflight(self, latest=105, build=106, **env):
         with self.env(**env), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
             release.preflight(fetch=self.asc(latest), root=self.project(build))
         return out.getvalue()
@@ -148,8 +148,8 @@ class PreflightTest(Fixtures):
 
     def test_build_number_must_be_new(self):
         self.assertFails("which is uploaded", build=104, latest=1)
-        self.assertFails("not above App Store Connect", build=105, latest=105)
-        self.assertFails("not above App Store Connect", build=105, latest=200)
+        self.assertFails("not above App Store Connect", build=106, latest=106)
+        self.assertFails("not above App Store Connect", build=106, latest=200)
 
     def test_marketing_version_is_fixed(self):
         with self.assertRaisesRegex(release.CheckError, "version must be"):
@@ -160,12 +160,12 @@ class PreflightTest(Fixtures):
 
     def test_codemagic_number_is_above_github_and_app_store_connect(self):
         root = self.project(build=110)
-        self.assertEqual(release.codemagic_build_number(105, "102", root), 111)  # GitHub's 110 not listed yet
-        self.assertEqual(release.codemagic_build_number(105, "200", root), 201)
+        self.assertEqual(release.codemagic_build_number(106, "102", root), 111)  # GitHub's 110 not listed yet
+        self.assertEqual(release.codemagic_build_number(106, "200", root), 201)
         self.assertEqual(release.codemagic_build_number(300, "200", root), 300)
         for latest in ("", "None", "0"):
             with self.assertRaisesRegex(release.CheckError, "no latest build number"):
-                release.codemagic_build_number(105, latest, root)
+                release.codemagic_build_number(106, latest, root)
 
     def test_latest_build_reads_every_page(self):
         pages = {
@@ -220,7 +220,7 @@ class SigningSetupTest(Fixtures):
         app.mkdir(exist_ok=True)
         info = {"CFBundleIdentifier": release.BUNDLE_ID, "CFBundleName": "STL2STP",
                 "CFBundleDisplayName": "STL2STP", "CFBundleShortVersionString": release.RELEASE_VERSION,
-                "CFBundleVersion": "105", "ITSAppUsesNonExemptEncryption": False,
+                "CFBundleVersion": "106", "ITSAppUsesNonExemptEncryption": False,
                 "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "zh-Hans"]}
         for language in release.LANGUAGES:
             (app / (language + ".lproj")).mkdir(exist_ok=True)
