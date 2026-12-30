@@ -244,7 +244,8 @@ class ConvertRequest {
       required this.settings,
       required this.faces,
       this.maxFaces,
-      this.memoryBudgetBytes});
+      this.memoryBudgetBytes,
+      this.sourceSize});
   final String inputPath;
   final String outputPath;
   final ConvertSettings settings;
@@ -260,6 +261,9 @@ class ConvertRequest {
   /// face count before building CAD. Null = no check.
   final int? memoryBudgetBytes;
 
+  /// Size of the loaded mesh along X, Y and Z, kept to check the result against.
+  final List<double>? sourceSize;
+
   ConvertRequest withMaxFaces(int? limit) => _with(outputPath, limit);
   ConvertRequest withOutputPath(String path) => _with(path, maxFaces);
 
@@ -269,7 +273,8 @@ class ConvertRequest {
       settings: settings,
       faces: faces,
       maxFaces: maxFaces,
-      memoryBudgetBytes: memoryBudgetBytes);
+      memoryBudgetBytes: memoryBudgetBytes,
+      sourceSize: sourceSize);
 
   List<Stage> get stages => [
         Stage.read,

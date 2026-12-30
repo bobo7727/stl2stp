@@ -196,7 +196,7 @@ void main() {
 
   group('screen', () {
     Future<AppState> pump(WidgetTester tester, String path,
-        {Size size = const Size(393, 852), String language = 'en', bool dark = false, double text = 1}) async {
+        {Size size = const Size(393, 852), String language = 'en', bool dark = false, double text = 1, List<double>? stlSize}) async {
       SharedPreferences.setMockInitialValues(
           {'onboardingSeen': true, 'language': language, 'themeMode': dark ? 'dark' : 'light'});
       final prefs = await SharedPreferences.getInstance();
@@ -206,7 +206,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       final state = AppState(engine: DemoEngine(), prefs: prefs, outputDir: tmp);
-      await tester.pumpWidget(Stl2StpApp(state: state, homeOverride: StepScreen(path: path)));
+      await tester.pumpWidget(Stl2StpApp(state: state, homeOverride: StepScreen(path: path, stlSize: stlSize)));
       final key = find.byType(StepScreen);
       for (var i = 0; i < 400; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -283,6 +283,19 @@ void main() {
       expect(find.textContaining('damaged faces (3)'), findsOneWidget);
       await shot(tester, 'missing');
     });
+
+    for (final (name, off, size, language, scale) in [
+      ('compare-ok', 0.0, const Size(393, 852), 'en', 1.0),
+      ('compare-differs', 3.0, const Size(393, 852), 'zh', 1.0),
+      ('compare-small-large-text', 3.0, const Size(320, 568), 'en', 2.6),
+    ]) {
+      testWidgets(name, (tester) async {
+        await pump(tester, p.join(_data, 'gear.step'), stlSize: [10, 71.92 + off, 71.92], size: size, language: language, text: scale);
+        final c = tester.state<StepScreenState>(find.byType(StepScreen)).controller..inches = false;
+        await shot(tester, name);
+        expect(c.sizeCheck!.matches, off == 0);
+      });
+    }
 
     for (final (name, size, language, dark, scale, file) in [
       ('dark', const Size(393, 852), 'en', true, 1.0, _winch),

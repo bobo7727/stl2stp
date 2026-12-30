@@ -298,6 +298,7 @@ class AppState extends ChangeNotifier {
         faces: info.faces,
         maxFaces: maxFacesNow,
         memoryBudgetBytes: memoryBudgetBytes,
+        sourceSize: info.size,
       );
 
   // ---- outputs & history ----
@@ -344,6 +345,7 @@ class AppState extends ChangeNotifier {
       time: DateTime.now(),
       sourceName: p.basename(request.inputPath),
       settings: request.settings,
+      sourceSize: request.sourceSize,
     ));
     return r.withOutputPath(path);
   }

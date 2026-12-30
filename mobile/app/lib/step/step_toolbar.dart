@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../theme/tokens.dart';
 import 'camera.dart';
+import 'size_check.dart';
 import 'step_controller.dart';
 import 'step_parts_panel.dart';
 import 'step_screen.dart' show floating;
@@ -21,49 +22,125 @@ class StepSizeCard extends StatelessWidget {
     final inches = controller.inches;
     final v = [for (final d in [size.x, size.y, size.z]) formatLength(d, inches: inches)];
     final unit = s.t(inches ? 'step.unit.in' : 'step.unit.mm');
+    final check = controller.selected == null ? controller.sizeCheck : null;
     final title = s.t(controller.selected == null ? 'step.size.model' : 'step.size.part');
     return Container(
       constraints: const BoxConstraints(maxWidth: 440),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: floating(t),
-      child: Row(children: [
-        Expanded(
-          child: Semantics(
-            label: '$title: ${s.t('step.size.read', {'x': v[0], 'y': v[1], 'z': v[2], 'unit': unit})}',
-            excludeSemantics: true,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 12, color: t.label2)),
-              const SizedBox(height: 2),
-              Text('${controller.info.curved ? '≈ ' : ''}${v.join(' × ')} ${inches ? 'in' : 'mm'}',
-                  key: const Key('stepSize'),
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.label, fontFeatures: tabular)),
-            ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: check != null
+                ? _SizeComparison(check: check, inches: inches)
+                : Semantics(
+                    label: '$title: ${s.t('step.size.read', {'x': v[0], 'y': v[1], 'z': v[2], 'unit': unit})}',
+                    excludeSemantics: true,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, style: TextStyle(fontSize: 12, color: t.label2)),
+                      const SizedBox(height: 2),
+                      Text('${controller.info.curved ? '≈ ' : ''}${v.join(' × ')} ${inches ? 'in' : 'mm'}',
+                          key: const Key('stepSize'),
+                          style:
+                              TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.label, fontFeatures: tabular)),
+                    ]),
+                  ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Semantics(
-          label: s.t('step.unit.switch'),
-          container: true,
-          explicitChildNodes: true,
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.4,
-            child: SegmentedButton<bool>(
-              key: const Key('stepUnit'),
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
-                  tapTargetSize: MaterialTapTargetSize.padded),
-              segments: [
-                ButtonSegment(value: false, label: Text('mm', semanticsLabel: s.t('step.unit.mm'))),
-                ButtonSegment(value: true, label: Text('in', semanticsLabel: s.t('step.unit.in'))),
-              ],
-              selected: {inches},
-              onSelectionChanged: (v) => controller.inches = v.first,
+          const SizedBox(width: 8),
+          Semantics(
+            label: s.t('step.unit.switch'),
+            container: true,
+            explicitChildNodes: true,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: SegmentedButton<bool>(
+                key: const Key('stepUnit'),
+                showSelectedIcon: false,
+                style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+                    tapTargetSize: MaterialTapTargetSize.padded),
+                segments: [
+                  ButtonSegment(value: false, label: Text('mm', semanticsLabel: s.t('step.unit.mm'))),
+                  ButtonSegment(value: true, label: Text('in', semanticsLabel: s.t('step.unit.in'))),
+                ],
+                selected: {inches},
+                onSelectionChanged: (v) => controller.inches = v.first,
+              ),
             ),
           ),
-        ),
+        ]),
+        if (check != null) _SizeVerdict(check: check, inches: inches),
       ]),
     );
+  }
+}
+
+/// The size of the STL above that of the STEP file made from it, and the verdict.
+class _SizeComparison extends StatelessWidget {
+  const _SizeComparison({required this.check, required this.inches});
+  final SizeCheck check;
+  final bool inches;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final t = Tokens.of(context);
+    final spoken = s.t(inches ? 'step.unit.in' : 'step.unit.mm');
+    final unit = inches ? 'in' : 'mm';
+    List<String> text(List<double> size) => [for (final v in size) formatLength(v, inches: inches)];
+    Widget row(String name, List<double> size) {
+      final v = text(size);
+      return Semantics(
+        container: true,
+        label: '$name: ${s.t('step.size.read', {'x': v[0], 'y': v[1], 'z': v[2], 'unit': spoken})}',
+        excludeSemantics: true,
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: '$name  ', style: TextStyle(fontSize: 12, color: t.label2)),
+            TextSpan(text: '${v.join(' × ')} $unit'),
+          ]),
+          key: Key('stepSize$name'),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.label, fontFeatures: tabular),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      row('STL', check.stl),
+      const SizedBox(height: 2),
+      row('STEP', check.step),
+    ]);
+  }
+}
+
+class _SizeVerdict extends StatelessWidget {
+  const _SizeVerdict({required this.check, required this.inches});
+  final SizeCheck check;
+  final bool inches;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final t = Tokens.of(context);
+    final ok = check.matches;
+    final color = ok ? t.success : t.danger;
+    final unit = inches ? 'in' : 'mm';
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(ok ? Icons.check_circle : Icons.warning_amber_rounded, size: 18, color: color),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Text(
+          ok
+              ? s.t('step.compare.ok')
+              : s.t('step.compare.differs', {
+                  'd': '${formatDifference(check.difference, inches: inches)} $unit',
+                  'max': '${formatDifference(check.tolerance, inches: inches)} $unit',
+                }),
+          key: const Key('stepSizeVerdict'),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ok ? t.label2 : color),
+        ),
+      ),
+    ]);
   }
 }
 

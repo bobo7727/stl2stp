@@ -44,11 +44,12 @@ Future<void> pickAndOpenStep(BuildContext context) async {
 Route<void>? _viewer;
 
 /// The viewer takes the whole window, on iPad too. An open one is replaced, with
-/// whatever it shows on top of itself.
-Future<void> openStep(BuildContext context, String path, {bool deleteCopy = false}) async {
+/// whatever it shows on top of itself. [stlSize] is the size of the STL that the
+/// file was made from; the viewer compares both.
+Future<void> openStep(BuildContext context, String path, {bool deleteCopy = false, List<double>? stlSize}) async {
   final nav = Navigator.of(context, rootNavigator: true);
   final open = _viewer;
-  final route = _viewer = MaterialPageRoute<void>(builder: (_) => StepScreen(path: path));
+  final route = _viewer = MaterialPageRoute<void>(builder: (_) => StepScreen(path: path, stlSize: stlSize));
   if (open != null && open.isActive && open.navigator == nav) {
     nav.popUntil((r) => identical(r, open));
     await nav.pushReplacement(route);
@@ -75,8 +76,9 @@ void deleteStepCopy(String path) {
 }
 
 class StepScreen extends StatefulWidget {
-  const StepScreen({super.key, required this.path, this.openScene, this.stallAfter = const Duration(seconds: 20)});
+  const StepScreen({super.key, required this.path, this.stlSize, this.openScene, this.stallAfter = const Duration(seconds: 20)});
   final String path;
+  final List<double>? stlSize;
 
   /// Tests: stands in for the engine.
   final StepScene Function()? openScene;
@@ -106,7 +108,7 @@ class StepScreenState extends State<StepScreen> {
     final state = AppScope.read(context);
     _hint = !(state.prefs.getBool('stepHintSeen') ?? false);
     controller = StepController(
-        path: widget.path, openScene: widget.openScene, marker: state.openingMarker, stallAfter: widget.stallAfter);
+        path: widget.path, stlSize: widget.stlSize, openScene: widget.openScene, marker: state.openingMarker, stallAfter: widget.stallAfter);
     controller
       ..start()
       ..addListener(_changed)
@@ -228,7 +230,11 @@ class StepScreenState extends State<StepScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 // Little room (large text with the part list open): the card gives way.
                 MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: box.maxHeight < 260 ? 1 : 1.4,
+                  maxScaleFactor: box.maxHeight < 260
+                      ? 1
+                      : widget.stlSize != null && box.maxHeight < 480
+                          ? 1.15 // two sizes instead of one
+                          : 1.4,
                   child: KeyedSubtree(key: _sizeKey, child: StepSizeCard(controller: controller)),
                 ),
                 if (loading) ...[const SizedBox(height: 8), _LoadingStrip(controller: controller)],

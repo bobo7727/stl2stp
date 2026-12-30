@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import '../core/estimate.dart';
 import '../core/models.dart';
 import '../l10n/strings.dart';
+import '../step/step_screen.dart' show openStep;
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/pro_card.dart';
@@ -95,6 +96,15 @@ class DoneScreen extends StatelessWidget {
           icon: const Icon(Icons.folder_outlined),
           label: Text(s.t('done.save')),
         ),
+        if (fmt == ExportFormat.step) ...[
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            key: const Key('viewResult'),
+            onPressed: () => openStep(context, result.outputPath, stlSize: request.sourceSize),
+            icon: const Icon(Icons.view_in_ar_outlined),
+            label: Text(s.t('step.view_result')),
+          ),
+        ],
         // On iPad the home column beside this page has the card already.
         if (detailNavigatorKey.currentState == null)
           const ProCard(

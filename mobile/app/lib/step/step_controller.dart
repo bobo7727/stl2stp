@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'camera.dart';
 import 'geometry.dart';
 import 'opening_marker.dart';
+import 'size_check.dart';
 import 'step_scene.dart';
 
 enum StepPhase { loading, ready, failed }
@@ -20,7 +21,12 @@ const _maxTriangles = 4 * 1000 * 1000;
 /// Everything about one open STEP file that is not drawing: loading, the parts,
 /// what is selected or hidden, and the camera.
 class StepController extends ChangeNotifier {
-  StepController({required this.path, StepScene Function()? openScene, this.marker, this.stallAfter = const Duration(seconds: 20)})
+  StepController(
+      {required this.path,
+      this.stlSize,
+      StepScene Function()? openScene,
+      this.marker,
+      this.stallAfter = const Duration(seconds: 20)})
       : _openScene = openScene ?? NativeStepScene.open;
 
   final String path;
@@ -374,6 +380,16 @@ class StepController extends ChangeNotifier {
   /// Outline of the selected part, else of the whole file. Millimetres.
   Vec3? get size => (_selected == null ? _wholeBounds : _bounds[_selected])?.size;
 
+  /// Size of the STL that this file was made from; null for any other file.
+  final List<double>? stlSize;
+
+  /// Whether both have the same size, once the whole file is there.
+  SizeCheck? get sizeCheck {
+    final stl = stlSize, step = _wholeBounds?.size;
+    if (stl == null || step == null || phase != StepPhase.ready) return null;
+    return SizeCheck(stl, [step.x, step.y, step.z]);
+  }
+
   /// For test builds only.
   Map<String, Object> diagnostics() {
     double seconds(Duration? d) => d == null ? -1 : (d.inMilliseconds / 100).round() / 10;
@@ -402,6 +418,12 @@ class StepController extends ChangeNotifier {
       'faces missing': info.facesMissing,
     };
   }
+}
+
+/// A small length, never rounded to nothing: two digits that count.
+String formatDifference(double mm, {required bool inches}) {
+  final v = inches ? mm / 25.4 : mm;
+  return v == 0 || v.abs() >= 0.1 ? formatLength(mm, inches: inches) : double.parse(v.toStringAsPrecision(2)).toString();
 }
 
 /// Length for people: 3 decimals for inches, 2 for millimetres, no useless zeros.

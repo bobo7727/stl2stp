@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/models.dart' show ExportFormat;
 import '../core/sample_mesh.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
@@ -347,7 +348,15 @@ class HistoryTile extends StatelessWidget {
           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: exists ? t.label : t.label3)),
       subtitle: Text(exists ? historySubtitle(context, entry) : s.t('history.missing'),
           style: TextStyle(fontSize: 13, color: t.label2)),
-      trailing: Icon(Icons.chevron_right, color: t.label3),
+      // Tapping the row shares it, as always.
+      trailing: exists && entry.format == ExportFormat.step
+          ? IconButton(
+              key: const Key('historyView'),
+              tooltip: s.t('step.view_named', {'name': entry.fileName}),
+              icon: Icon(Icons.view_in_ar_outlined, color: t.accent),
+              onPressed: () => openStep(context, entry.outputPath, stlSize: entry.sourceSize),
+            )
+          : Icon(Icons.chevron_right, color: t.label3),
       onTap: () => shareHistoryEntry(context, entry),
     );
   }
