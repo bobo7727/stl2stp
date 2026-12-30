@@ -676,7 +676,8 @@ void main() {
 
   test('release builds have no test page unless asked for', () {
     final source = File('lib/step/step_test_info.dart').readAsStringSync();
-    expect(source, contains("bool stepTestInfo = !kReleaseMode || bool.fromEnvironment('STL2STP_TEST_INFO');"));
+    expect(source, contains("const stepTestInfoBuilt = !kReleaseMode || bool.fromEnvironment('STL2STP_TEST_INFO');"));
+    // GitHub adds it for a test tag only, see tool/ios/test_release_signing.py.
     for (final f in ['../../codemagic.yaml', '../../.github/workflows/ios-testflight.yml']) {
       expect(File(f).readAsStringSync(), isNot(contains('STL2STP_TEST_INFO')), reason: f);
     }

@@ -44,7 +44,7 @@ ios-testflight 不需要额外的变量组。不要将 Apple API 私钥明文放
 
 选择 master 的最新提交，手动启动 ios-testflight。它会先运行符号回归与 Flutter 测试，然后构建真实核心、安装 Pods、应用签名配置，最后生成 IPA。
 
-build number 取以下三者的最大值：Codemagic 的 `PROJECT_BUILD_NUMBER` + 100（`BUILD_NUMBER_OFFSET`）、App Store Connect 已有的最高构建号 + 1、`pubspec.yaml` 的 `+N` + 1。GitHub Actions 也会上传（见 [github-release.md](github-release.md)），这样切回 Codemagic 时不会重用它的号；第一步在长时间编译前查 ASC，查不到就停止，最终的号打印在日志里。偏移量不要调低；换账号时要调高。Codemagic 用过号之后，下次走 GitHub 要先把 `+N` 提到它之上（GitHub 预检会拦）。
+build number 取以下三者的最大值：Codemagic 的 `PROJECT_BUILD_NUMBER` + 100（`BUILD_NUMBER_OFFSET`）、App Store Connect 已有的最高构建号 + 1、`pubspec.yaml` 的 `+N` + 2（GitHub 会用 N 和 N+1）。GitHub Actions 也会上传（见 [github-release.md](github-release.md)），这样切回 Codemagic 时不会重用它的号；第一步在长时间编译前查 ASC，查不到就停止，最终的号打印在日志里。偏移量不要调低；换账号时要调高。Codemagic 用过号之后，下次走 GitHub 要先把 `+N` 提到它之上（GitHub 预检会拦）。
 
 发布前会对归档中的 Runner 执行实际符号检查，确认包含全部 C API（包括 stl2stp_weld_vertices），避免 App 因缺少真实核心符号而退回演示模式。测试失败、依赖构建失败或符号缺失都会停止工作流。
 

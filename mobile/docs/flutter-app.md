@@ -286,5 +286,5 @@ Windows 上已有 Android SDK、NDK 28.2 和模拟器镜像，Flutter 也能编 
 - `camera.dart` / `geometry.dart`：平行投影相机、手势换算、点选（Dart 里算射线和三角形求交）。
 - `step_canvas.dart`：绘制层接口。iOS 用 SceneKit（`ios/Runner/StepView.swift`），其他平台和测试用 `software_canvas.dart`。换绘制方案只改这一层。
 - `opening_marker.dart`：打开前写标记，正常结束后删；下次启动发现标记就说明是哪个文件，不自动重开。
-- 测试信息页（计时、内存、零件数、三角形数、帧率）在 debug/profile 可见；release 要加 `--dart-define=STL2STP_TEST_INFO=true`，上架版不加。
+- 测试信息页（计时、内存、零件数、三角形数、帧率）在 debug/profile 可见；release 要加 `--dart-define=STL2STP_TEST_INFO=true`，不加就不会编译进去。只有 `-test` 结尾的发版 tag 会加，见 `github-release.md`。
 - 测试：`test/step_viewer_test.dart`（假引擎）、`test/step_engine_test.dart`（真引擎，需 `STL2STP_CORE_LIB`）、`integration_test/step_viewer_test.dart`（模拟器，`CHECK=step-viewer bash tool/ios/store_screenshots.sh`）。

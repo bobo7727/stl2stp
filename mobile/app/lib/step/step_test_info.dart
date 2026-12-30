@@ -14,7 +14,12 @@ import 'step_controller.dart';
 
 /// Measurements for testers. Never in the App Store build: release builds need
 /// `--dart-define=STL2STP_TEST_INFO=true`. In English only, for that reason.
-bool stepTestInfo = !kReleaseMode || bool.fromEnvironment('STL2STP_TEST_INFO');
+/// Constant, so that the compiler leaves the page out of other builds;
+/// tool/ios/release_signing.py looks for its texts in the finished app.
+const stepTestInfoBuilt = !kReleaseMode || bool.fromEnvironment('STL2STP_TEST_INFO');
+
+/// Tests hide the page with this.
+bool stepTestInfo = true;
 
 Future<int> _memoryInUse() async {
   if (!Platform.isIOS) return ProcessInfo.currentRss;

@@ -145,7 +145,7 @@ class StepScreenState extends State<StepScreen> {
       appBar: AppBar(
         title: Text(p.basename(widget.path), key: const Key('stepTitle'), overflow: TextOverflow.ellipsis),
         actions: [
-          if (stepTestInfo)
+          if (stepTestInfoBuilt && stepTestInfo)
             IconButton(
               key: const Key('stepTestInfo'),
               tooltip: 'Test info',

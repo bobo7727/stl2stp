@@ -12,10 +12,17 @@
                       prints the installed path.
   configure-signing   Switch Runner's Release configuration of this checkout to
                       manual signing and write the export options.
-  verify-app APP      The archived app carries the expected identity.
+  build-args          The `flutter build` arguments that the pushed tag asks for.
+  verify-app APP      The archived app carries the expected identity, and the
+                      page for testers only if the tag ends in -test.
   codemagic-build-number COUNTER LATEST
                       For codemagic.yaml: the number to build, above both App
                       Store Connect's LATEST and every number GitHub has used.
+
+The tag in $GITHUB_REF decides what is built, from the same commit:
+  ios-testflight/1.1.0-106-test  for testers, with the page of measurements
+  ios-testflight/1.1.0-107       for the App Store, without it
+The lower number is the +N of pubspec.yaml; the other one is the next.
 
 Standard library plus the openssl command. Secrets come from the environment;
 they are never printed, and the logs of this public repository must not carry
@@ -49,6 +56,14 @@ ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS
 RUNNER_RELEASE_ID = "97C147071CF9000F007C117D"
 ASC_API = "https://api.appstoreconnect.apple.com/v1/"
+
+
+TAG_PREFIX = "refs/tags/ios-testflight/"
+TEST_DEFINE = "--dart-define=STL2STP_TEST_INFO=true"
+# In the compiled Dart code: a text of the page for testers (lib/step/step_test_info.dart),
+# and one that every build has (lib/step/incoming_files.dart).
+TEST_PAGE_TEXT = b"Turn for 10 s"
+EVERY_BUILD_TEXT = b"stl2stp/files"
 
 
 class CheckError(Exception):
@@ -163,6 +178,28 @@ def pubspec_build_number(root=ROOT):
     return int(match.group(2))
 
 
+def tagged_build(ref=None, root=ROOT):
+    """(build number, for testers) of the tag. Anything but an exact tag fails,
+    so a typing error cannot turn into the other kind of build."""
+    ref = os.environ.get("GITHUB_REF", "") if ref is None else ref
+    first = pubspec_build_number(root)
+    match = re.fullmatch(re.escape(TAG_PREFIX + RELEASE_VERSION) + r"-([1-9][0-9]*)(-test)?", ref)
+    if not match:
+        raise CheckError("not a release tag: %r; expected ios-testflight/%s-%d-test or ios-testflight/%s-%d"
+                         % (ref, RELEASE_VERSION, first, RELEASE_VERSION, first + 1))
+    build, test = int(match.group(1)), bool(match.group(2))
+    # The commit's own number, or the next one for the App Store build after it.
+    allowed = (first,) if test else (first, first + 1)
+    if build not in allowed:
+        raise CheckError("%s build %d does not fit pubspec.yaml's +%d" % ("test" if test else "App Store", build, first))
+    return build, test
+
+
+def build_args(ref=None, root=ROOT):
+    build, test = tagged_build(ref, root)
+    return ["--build-number=%d" % build] + ([TEST_DEFINE] if test else [])
+
+
 def _b64url(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=")
 
@@ -227,12 +264,12 @@ def latest_build_number(token, fetch=fetch_json):
 
 
 def codemagic_build_number(counter, latest, root=ROOT):
-    """GitHub uploads exactly pubspec's +N, so staying above it also covers an
-    upload that App Store Connect does not list yet."""
+    """GitHub uploads pubspec's +N and the number after it, so staying above both
+    also covers an upload that App Store Connect does not list yet."""
     if not re.fullmatch(r"[1-9][0-9]*", latest):
         # The app has builds, so an empty or odd answer is a failed lookup.
         raise CheckError("no latest build number from App Store Connect: %r" % latest)
-    return max(counter, int(latest) + 1, pubspec_build_number(root) + 1)
+    return max(counter, int(latest) + 1, pubspec_build_number(root) + 2)
 
 
 def check_asc_ids():
@@ -246,7 +283,7 @@ def check_asc_ids():
 
 def check_build_number(fetch=fetch_json, root=ROOT):
     check_asc_ids()
-    build = pubspec_build_number(root)
+    build, test = tagged_build(root=root)
     if build <= UPLOADED_BUILD:
         raise CheckError("build number %d is not above %d, which is uploaded" % (build, UPLOADED_BUILD))
     with tempfile.TemporaryDirectory() as scratch:  # mode 0700, removed on exit
@@ -256,7 +293,8 @@ def check_build_number(fetch=fetch_json, root=ROOT):
         latest = latest_build_number(token, fetch)
     if build <= latest:
         raise CheckError("build number %d is not above App Store Connect's %d; raise it in pubspec.yaml" % (build, latest))
-    print("OK build number %d is above App Store Connect's %d" % (build, latest))
+    print("OK build number %d is above App Store Connect's %d; %s"
+          % (build, latest, "for testers" if test else "for the App Store"))
 
 
 def preflight(fetch=fetch_json, root=ROOT):
@@ -339,14 +377,26 @@ def localization_problems(info, folder):
     return problems
 
 
+def check_test_page(app, wanted):
+    """Looks into the compiled Dart code, so it holds however the app was built."""
+    code = (Path(app) / "Frameworks/App.framework/App").read_bytes()
+    if EVERY_BUILD_TEXT not in code:
+        raise CheckError("cannot tell whether the page for testers is in the app: no known text found")
+    found = TEST_PAGE_TEXT in code
+    if found != wanted:
+        raise CheckError("the page for testers is %s this build" % ("missing in" if wanted else "in"))
+    print("OK the page for testers is %s" % ("in this test build" if found else "not in this App Store build"))
+
+
 def verify_app(app, root=ROOT):
+    build, test = tagged_build(root=root)
     info = plistlib.loads((Path(app) / "Info.plist").read_bytes())
     expected = {
         "CFBundleIdentifier": BUNDLE_ID,
         "CFBundleName": "STL2STP",
         "CFBundleDisplayName": "STL2STP",
         "CFBundleShortVersionString": RELEASE_VERSION,
-        "CFBundleVersion": str(pubspec_build_number(root)),
+        "CFBundleVersion": str(build),
         "ITSAppUsesNonExemptEncryption": False,
     }
     wrong = ["%s is %r, not %r" % (k, info.get(k), v) for k, v in expected.items() if info.get(k) != v]
@@ -355,6 +405,7 @@ def verify_app(app, root=ROOT):
     problems = localization_problems(info, app)
     if problems:
         raise CheckError("; ".join(problems))
+    check_test_page(app, test)
     print("OK %s %s (%s)" % (BUNDLE_ID, RELEASE_VERSION, info["CFBundleVersion"]))
 
 
@@ -364,6 +415,7 @@ def main(argv=None):
     sub.required = True
     sub.add_parser("preflight")
     sub.add_parser("check-build-number")
+    sub.add_parser("build-args")
     d = sub.add_parser("decode")
     d.add_argument("env")
     d.add_argument("path", type=Path)
@@ -383,6 +435,8 @@ def main(argv=None):
             preflight()
         elif args.command == "check-build-number":
             check_build_number()
+        elif args.command == "build-args":
+            print("\n".join(build_args()))
         elif args.command == "decode":
             write_private(args.path, decode_secret(args.env))
         elif args.command == "install-profile":
