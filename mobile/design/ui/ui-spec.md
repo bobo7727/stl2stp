@@ -81,29 +81,32 @@ iPad 采用两栏：左栏是首页内容，宽 340pt；右栏是预览和设置
 
 ### 4.1 引导 1　`01_onboarding_1` · `#/onboarding1`
 - 右上角“跳过”（`common.skip`）直接进入首页。
-- 插画：左边是三角网格立方体，右边是实体立方体，中间用箭头连接，下方标注“STL”和“STEP / IGES”。插画只做装饰，VoiceOver 跳过。
-- 标题用 Large Title（`onboarding.1.title`：把 STL 变成可编辑的 CAD 文件）；正文用 Body，次要色（`onboarding.1.body`）。
+- 插画：一个 STEP 模型图标（和首页“打开 STEP”相同），下方标注“STEP”。插画只做装饰，VoiceOver 跳过。
+- 标题用 Large Title（`onboarding.1.title`：随时打开 STEP 文件查看）；正文用 Body，次要色（`onboarding.1.body`）。
 - 页码点：2 个，当前页的点拉长显示。
 - 主按钮“下一步”。支持左右滑动翻页。
 
 ### 4.2 引导 2　`02_onboarding_2` · `#/onboarding2`
-- 标题“三步完成”。
-- 3 行步骤，每行一个彩色图标块（44pt）加步骤序号和文案：`onboarding.2.step1/2/3`。
-- 蓝色信息条，配锁图标：“所有文件都在手机本地处理，不会上传。”
+- 标题“怎么用”（`onboarding.2.title`）。
+- 3 行步骤，每行一个彩色图标块（44pt）加文案：`onboarding.2.step1/2/3`，依次是看 STEP、转 STL、分享或存储。前两个图标和首页两张卡片相同。
+- 蓝色信息条，配锁图标：“文件在本机处理，不会自动上传你的模型。”（`onboarding.2.privacy`）
+- 两页在小屏大字号下放不下时可以上下滚动，底部按钮始终可见。
 - 主按钮“开始使用”。点击后记下“已看过引导”，以后不再显示。
 
 ### 4.3 首页　`04_home` · `#/home`；空状态 `03_home_empty` · `#/home?empty=1`
 | 元素 | 说明 |
 |---|---|
 | 导航栏 | 无标题，右侧齿轮按钮进入设置（SF Symbol `gearshape`） |
-| 大标题 | “STL2STP” + 副标题“把 STL 网格转成 STEP / IGES” |
-| 导入卡片 | 整张卡片都能点：蓝色圆角图标（`square.and.arrow.down`）、“导入 STL 文件”、“支持 ASCII 和二进制 STL”。点击打开系统文件选择器，只允许 STL 类型 |
+| 大标题 | “STEP查看器”（英文 “STEP Viewer”）+ 副标题“查看 STEP 模型，也能把 STL 转成 STEP / IGES” |
+| 打开卡片 | 最上面的大卡片，整张都能点：蓝色圆角图标、“打开 STEP”、“查看 .step 和 .stp 模型”。窗口高度不到 600 时改用和导入卡片一样的矮卡片 |
+| 导入卡片 | 第二张，横排：蓝色圆角图标、“导入 STL 文件”、“支持 ASCII 和二进制 STL”、箭头。点击打开系统文件选择器，只允许 STL 类型 |
+| 批量按钮 | “选择多个 STL 文件”，免费版带 Pro 标签；下面是 Pro 卡片 |
 | 文字按钮 | “怎么导入 STL？”，点击弹出说明面板（4.4） |
 | 最近转换 | 最多 3 条：格式色块（STEP 蓝、IGES 橙）+ 文件名 + 时间和大小 + 箭头；右上角“全部”进入历史页 |
 | 空状态 | 没有记录时显示时钟图标、“还没有转换记录”和“转换过的文件会显示在这里，方便再次分享。” |
 
 - **iPad**：导入卡片里多一行“或把 STL 文件拖到这里”。文件拖到窗口上时，卡片显示 3pt 蓝色描边作为放置高亮。
-- **从外部打开**：首发不支持（不声明 `CFBundleDocumentTypes`），只能在 App 里导入。
+- **从外部打开**：只支持 STEP（`CFBundleDocumentTypes` 只有 `com.stl2stp.step`），打开后进入查看器；STL 只能在 App 里导入。
 - **读取中**：在首页上方盖一层半透明遮罩，显示转圈和“正在读取模型…”（`import.loading`）。读取超过 1 秒时显示进度（`load_stl` 有进度回调）和取消按钮。
 
 ### 4.4 从“文件”导入的说明（底部面板）　`05_import_help_sheet` · `#/home?sheet=help`

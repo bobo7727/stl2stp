@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <limits>
+#include <mutex>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -49,6 +50,9 @@ struct Mesh {
     std::vector<Triangle> original_triangles;
     bool original_weld_required = false;
 };
+
+// Throws if OCCT is held by a cancelled STEP load that does not stop. For everyone who waits for exchange_mutex.
+void check_exchange_stuck();
 
 struct Error : std::runtime_error {
     stl2stp_status status;
@@ -127,6 +131,9 @@ struct stl2stp_handle {
 namespace stl2stp {
 
 extern thread_local std::string thread_error;
+
+// OCCT reads and writes files through global settings: one exchange at a time.
+extern std::timed_mutex exchange_mutex;
 
 template <typename Function>
 stl2stp_status protect(stl2stp_handle* handle, Function&& function) noexcept {

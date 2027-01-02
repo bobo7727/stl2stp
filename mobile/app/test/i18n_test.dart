@@ -41,6 +41,14 @@ void main() {
       expect(bad, isEmpty);
     });
 
+    test('the app goes by its new name only', () {
+      expect((en['app.name'], zh['app.name']), ('STEP Viewer', 'STEP查看器'));
+      expect((en['home.title'], zh['home.title']), ('STEP Viewer', 'STEP查看器'));
+      for (final e in [...en.entries, ...zh.entries]) {
+        expect(e.value, isNot(contains('STL2STP')), reason: e.key);
+      }
+    });
+
     test('purchase, restore, tip and error strings are all translated', () {
       final keys = en.keys.where((k) => RegExp(r'^(support|purchase|pro\.|settings\.purchase|x\.reset_purchase)').hasMatch(k));
       expect(keys.length, greaterThan(20));

@@ -13,6 +13,7 @@ class HistoryEntry {
     required this.time,
     required this.sourceName,
     required this.settings,
+    this.sourceSize,
   });
 
   final String outputPath;
@@ -21,6 +22,9 @@ class HistoryEntry {
   final DateTime time;
   final String sourceName;
   final ConvertSettings settings;
+
+  /// Size of the STL along X, Y and Z; null in records of earlier versions.
+  final List<double>? sourceSize;
 
   String get fileName => p.basename(outputPath);
   bool get exists => File(outputPath).existsSync();
@@ -32,6 +36,8 @@ class HistoryEntry {
         'time': time.toUtc().toIso8601String(),
         'sourceName': sourceName,
         'settings': settings.toJson(),
+        // JSON has no NaN or infinity; one of them would keep the whole list from being saved.
+        if (sourceSize != null && sourceSize!.every((v) => v.isFinite)) 'sourceSize': sourceSize,
       };
 
   static HistoryEntry fromJson(Map<String, Object?> j) => HistoryEntry(
@@ -41,6 +47,10 @@ class HistoryEntry {
         time: DateTime.parse(j['time'] as String).toLocal(),
         sourceName: (j['sourceName'] as String?) ?? '',
         settings: ConvertSettings.fromJson((j['settings'] as Map).cast<String, Object?>()),
+        sourceSize: switch (j['sourceSize']) {
+          [final num x, final num y, final num z] => [x.toDouble(), y.toDouble(), z.toDouble()],
+          _ => null,
+        },
       );
 }
 

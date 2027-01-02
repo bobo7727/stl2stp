@@ -4,8 +4,8 @@
 
 ## `app/lib/screens/batch_screen.dart`
 
-- 文案键（28）：`advanced.meta.$k`、`advanced.meta.placeholder`、`batch.add_more`、`batch.cancel`、`batch.cancel.body`、`batch.cancel.no`、`batch.cancel.title`、`batch.cancel.yes`、`batch.count`、`batch.faces`、`batch.finish`、`batch.format`、`batch.meta`、`batch.none_ready`、`batch.preset`、`batch.progress`、`batch.reading`、`batch.settings`、`batch.share_all`、`batch.start`、`batch.state.${it.state.name}`、`batch.state.running`、`batch.summary`、`batch.title`、`batch.too_many`、`batch.unreadable`、`preset.${pr.name}`、`x.share_failed`
-- widget Key（9）：`batchAddMore`、`batchFinish`、`batchFormat`、`batchPreset`、`batchShareAll`、`batchStart`、`batchStatus`、`batchStop`、`batchStopYes`
+- 文案键（29）：`advanced.meta.$k`、`advanced.meta.placeholder`、`batch.add_more`、`batch.cancel`、`batch.cancel.body`、`batch.cancel.no`、`batch.cancel.title`、`batch.cancel.yes`、`batch.count`、`batch.faces`、`batch.finish`、`batch.format`、`batch.meta`、`batch.none_ready`、`batch.preset`、`batch.progress`、`batch.reading`、`batch.settings`、`batch.share_all`、`batch.start`、`batch.state.${it.state.name}`、`batch.state.running`、`batch.summary`、`batch.title`、`batch.too_many`、`batch.unreadable`、`preset.${pr.name}`、`step.view_named`、`x.share_failed`
+- widget Key（10）：`batchAddMore`、`batchFinish`、`batchFormat`、`batchPreset`、`batchShareAll`、`batchStart`、`batchStatus`、`batchStop`、`batchStopYes`、`batchView`
 
 ## `app/lib/screens/converting_screen.dart`
 
@@ -19,8 +19,8 @@
 
 ## `app/lib/screens/done_screen.dart`
 
-- 文案键（17）：`common.done`、`done.another`、`done.faces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`x.not_solid`、`x.repaired`、`x.verify_failed`
-- widget Key（3）：`doneButton`、`doneTitle`、`shareButton`
+- 文案键（18）：`common.done`、`done.another`、`done.faces`、`done.partial`、`done.save`、`done.share`、`done.size`、`done.solids`、`done.target_not_reached`、`done.time`、`done.tip_pc`、`done.title`、`done.verify_off`、`done.verify_ok`、`step.view_result`、`x.not_solid`、`x.repaired`、`x.verify_failed`
+- widget Key（4）：`doneButton`、`doneTitle`、`shareButton`、`viewResult`
 
 ## `app/lib/screens/error_screen.dart`
 
@@ -44,12 +44,12 @@
 
 ## `app/lib/screens/home_screen.dart`
 
-- 文案键（23）：`$i`、`app.tagline`、`batch.entry`、`common.done`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
-- widget Key（7）：`batchButton`、`detailPlaceholder`、`helpButton`、`importCard`、`sampleButton`、`settingsButton`、`splitLeft`
+- 文案键（28）：`$i`、`app.tagline`、`batch.entry`、`common.done`、`common.ok`、`help.open`、`history.missing`、`history.title`、`home.empty.body`、`home.empty.title`、`home.import`、`home.import_hint`、`home.other_ways`、`home.recent`、`home.see_all`、`home.settings`、`home.title`、`import.help.files`、`import.help.step$i`、`import.help.title`、`step.closed_last_time`、`step.open`、`step.open_hint`、`step.view_named`、`x.demo_banner`、`x.history.swipe_hint`、`x.sample`、`x.split.placeholder`
+- widget Key（10）：`batchButton`、`detailPlaceholder`、`helpButton`、`historyView`、`importCard`、`sampleButton`、`settingsButton`、`splitLeft`、`stepCard`、`stepClosedNote`
 
 ## `app/lib/screens/licenses_screen.dart`
 
-- 文案键（12）：`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`settings.about.link_copied`、`x.licenses.all`、`x.licenses.app_text`、`x.licenses.occt_text`、`x.licenses.others`、`x.licenses.rebuild`
+- 文案键（13）：`app.name`、`licenses.core.license`、`licenses.core.name`、`licenses.occt.license`、`licenses.occt.name`、`licenses.occt.notice`、`licenses.title`、`settings.about.link_copied`、`x.licenses.all`、`x.licenses.app_text`、`x.licenses.occt_text`、`x.licenses.others`、`x.licenses.rebuild`
 - widget Key（4）：`allLicenses`、`appLicenseText`、`licenseBody`、`occtLicenseText`
 
 ## `app/lib/screens/memory_dialog.dart`

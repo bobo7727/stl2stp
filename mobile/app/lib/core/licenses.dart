@@ -12,7 +12,7 @@ const occtPackageName = 'Open CASCADE Technology (OCCT) 8.0.1';
 
 /// Copy of the repository's root LICENSE (Apache-2.0); a test keeps them equal.
 const appLicenseAsset = 'assets/licenses/app/LICENSE.txt';
-const appPackageName = 'STL2STP';
+const appPackageName = 'STEP Viewer';
 
 /// Bundled texts Flutter's own NOTICES does not cover, per component.
 const _otherLicenses = {

@@ -44,7 +44,8 @@ if(STL2STP_WITH_OCCT)
     find_package(OpenCASCADE QUIET CONFIG
         PATHS "${OCCT_LIBRARY_DIR}/cmake/opencascade" "${OCCT_LIBRARY_DIR}/cmake/OpenCASCADE"
         NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
-    set(_occt_toolkits TKDESTEP TKDEIGES TKXSBase TKBool TKBO TKPrim TKShHealing
+    # TKXCAF to TKMesh serve the STEP viewer (assembly tree, colours, triangles).
+    set(_occt_toolkits TKDESTEP TKDEIGES TKXCAF TKLCAF TKCDF TKMesh TKXSBase TKBool TKBO TKPrim TKShHealing
         TKTopAlgo TKGeomAlgo TKBRep TKGeomBase TKG3d TKG2d TKMath TKernel)
     set(_occt_links "")
     foreach(_toolkit IN LISTS _occt_toolkits)
@@ -99,7 +100,7 @@ if(STL2STP_WITH_OCCT)
         message(STATUS "OCCT exchange transitive dependencies (not core visualization APIs): ${_occt_transitive_visual}")
     endif()
     find_package(Threads REQUIRED)
-    target_sources(stl2stp-core PRIVATE src/exchange.cpp)
+    target_sources(stl2stp-core PRIVATE src/exchange.cpp src/step_check.cpp src/step_scene.cpp)
     target_include_directories(stl2stp-core SYSTEM PRIVATE "${OCCT_INCLUDE_DIR}")
     target_link_libraries(stl2stp-core PRIVATE ${_occt_links} ${_occt_links}
         ${OCCT_EXTRA_LIBRARIES} Threads::Threads ${CMAKE_DL_LIBS})

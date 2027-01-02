@@ -77,11 +77,16 @@ class Fixtures(unittest.TestCase):
             "ASC_API_KEY_P8_BASE64": b64((self.tmp / "asc.p8").read_bytes()),
             "ASC_API_KEY_ID": "ABC1234567",
             "ASC_API_ISSUER_ID": "00000000-0000-0000-0000-000000000000",
+            "GITHUB_REF": self.tag(106, "-test"),
         }
         env.update(changes)
         return mock.patch.dict(os.environ, env)
 
-    def project(self, build=105, version=release.RELEASE_VERSION):
+    @staticmethod
+    def tag(build, suffix=""):
+        return "refs/tags/ios-testflight/%s-%d%s" % (release.RELEASE_VERSION, build, suffix)
+
+    def project(self, build=106, version=release.RELEASE_VERSION):
         root = self.tmp / "project"
         root.mkdir(exist_ok=True)
         (root / "pubspec.yaml").write_text("name: x\nversion: %s+%s\n" % (version, build))
@@ -98,7 +103,8 @@ class Fixtures(unittest.TestCase):
             return {"data": [{"attributes": {"version": str(latest)}}]}
         return fetch
 
-    def preflight(self, latest=104, build=105, **env):
+    def preflight(self, latest=105, build=106, **env):
+        env.setdefault("GITHUB_REF", self.tag(build))
         with self.env(**env), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
             release.preflight(fetch=self.asc(latest), root=self.project(build))
         return out.getvalue()
@@ -148,8 +154,38 @@ class PreflightTest(Fixtures):
 
     def test_build_number_must_be_new(self):
         self.assertFails("which is uploaded", build=104, latest=1)
-        self.assertFails("not above App Store Connect", build=105, latest=105)
-        self.assertFails("not above App Store Connect", build=105, latest=200)
+        self.assertFails("not above App Store Connect", build=106, latest=106)
+        self.assertFails("not above App Store Connect", build=106, latest=200)
+
+    def test_the_same_commit_gives_a_test_build_and_an_app_store_build(self):
+        root = self.project(build=106)
+        self.assertEqual(release.build_args(self.tag(106, "-test"), root),
+                         ["--build-number=106", "--dart-define=STL2STP_TEST_INFO=true"])
+        self.assertEqual(release.build_args(self.tag(107), root), ["--build-number=107"])
+        self.assertEqual(release.build_args(self.tag(106), root), ["--build-number=106"])
+        for text, ref in (
+            ("does not fit", self.tag(107, "-test")), ("does not fit", self.tag(108)), ("does not fit", self.tag(105)),
+            ("not a release tag", self.tag(106, "-tset")), ("not a release tag", self.tag(106, "-TEST")),
+            ("not a release tag", self.tag(106, "-test\n")), ("not a release tag", "refs/tags/ios-testflight/1.0.2-106"),
+            ("not a release tag", "refs/heads/master"), ("not a release tag", ""),
+        ):
+            with self.assertRaisesRegex(release.CheckError, text, msg=ref):
+                release.build_args(ref, root)
+
+    def test_the_number_of_the_tag_is_checked(self):
+        self.assertIn("107 is above App Store Connect's 106; for the App Store",
+                      self.preflight(latest=106, GITHUB_REF=self.tag(107)))
+        self.assertFails("not above App Store Connect", latest=107, GITHUB_REF=self.tag(107))
+
+    def test_the_workflow_asks_the_tag(self):
+        text = (release.ROOT.parents[1] / ".github/workflows/ios-testflight.yml").read_text(encoding="utf-8")
+        self.assertIn("args=$(python3 tool/ios/release_signing.py build-args)", text)
+        self.assertIn("flutter build ipa --release --no-pub $args ", text)
+        self.assertLess(text.index("release_signing.py verify-app"), text.index("release_signing.py upload build/ios/ipa/*.ipa"))
+
+    def test_this_checkout_builds_for_the_app_store_from_a_plain_tag(self):
+        build = release.pubspec_build_number()
+        self.assertEqual(release.build_args(self.tag(build)), ["--build-number=%d" % build])
 
     def test_marketing_version_is_fixed(self):
         with self.assertRaisesRegex(release.CheckError, "version must be"):
@@ -160,12 +196,12 @@ class PreflightTest(Fixtures):
 
     def test_codemagic_number_is_above_github_and_app_store_connect(self):
         root = self.project(build=110)
-        self.assertEqual(release.codemagic_build_number(105, "102", root), 111)  # GitHub's 110 not listed yet
-        self.assertEqual(release.codemagic_build_number(105, "200", root), 201)
+        self.assertEqual(release.codemagic_build_number(106, "102", root), 112)  # GitHub's 110 and 111 not listed yet
+        self.assertEqual(release.codemagic_build_number(106, "200", root), 201)
         self.assertEqual(release.codemagic_build_number(300, "200", root), 300)
         for latest in ("", "None", "0"):
             with self.assertRaisesRegex(release.CheckError, "no latest build number"):
-                release.codemagic_build_number(105, latest, root)
+                release.codemagic_build_number(106, latest, root)
 
     def test_latest_build_reads_every_page(self):
         pages = {
@@ -200,6 +236,74 @@ class PreflightTest(Fixtures):
             self.assertEqual(result.returncode, 0)
 
 
+GATEWAY = """Running altool at path '/Applications/Xcode.app/altool'...
+2026-12-30 15:54:18.027 ERROR: [ContentDelivery.Uploader.AAD044740]
+UPLOAD FAILED with 1 error, 1 warning
+2026-12-30 15:54:18.035 ERROR: [altool.AAD044740] Failed to upload part number 5. (504) HTTP response: gateway timed out. HTTP status code: 504
+2026-12-30 15:54:18.036  WARN: [altool.AAD044740] SDK version issue. (90725)
+Failed to upload package."""
+GOOD = "UPLOAD SUCCEEDED with 0 warnings, 0 messages\nNo errors uploading 'x.ipa'."
+
+
+class UploadTest(unittest.TestCase):
+    def upload(self, *answers):
+        """(number of uploads, pauses, error or None)"""
+        calls, pauses, error = [], [], None
+
+        def run(ipa):
+            calls.append(ipa)
+            return answers[len(calls) - 1]
+
+        env = {"ASC_API_KEY_P8_BASE64": "eA==", "ASC_API_KEY_ID": "ABC1234567",
+               "ASC_API_ISSUER_ID": "00000000-0000-0000-0000-000000000000"}
+        with mock.patch.dict(os.environ, env), mock.patch("sys.stdout"):
+            try:
+                release.upload(Path("x.ipa"), run, pauses.append)
+            except release.CheckError as caught:
+                error = str(caught)
+        self.assertEqual(set(calls), {Path("x.ipa")})
+        return len(calls), pauses, error
+
+    def test_no_retry_after_success(self):
+        self.assertEqual(self.upload((0, GOOD)), (1, [], None))
+
+    def test_gateway_errors_and_timeouts_are_retried(self):
+        for first in ((1, GATEWAY), (0, GATEWAY), (None, ""), (1, "ERROR: HTTP status code: 500"),
+                      (1, "ERROR: The request timed out. (-1001)")):
+            self.assertEqual(self.upload(first, (0, GOOD)), (2, [60], None), first)
+
+    def test_gives_up_after_three_retries(self):
+        count, pauses, error = self.upload(*[(1, GATEWAY)] * 5)
+        self.assertEqual((count, pauses), (4, [60] * 3))
+        self.assertIn("altool exit 1", error)
+
+    def test_other_errors_fail_at_once(self):
+        for status, text in ((1, "ERROR ITMS-90062: This bundle is invalid"), (1, "ERROR: HTTP status code: 401"),
+                             (1, "ERROR: something else"), (0, "nothing about the result"),
+                             (1, "ERROR ITMS-90062: invalid\nERROR: HTTP status code: 504"),
+                             (1, "x WARN: the request timed out\nERROR: something else")):
+            count, _, error = self.upload((status, text))
+            self.assertEqual(count, 1, text)
+            self.assertIn("upload (altool exit %d)" % status, error)
+            self.assertNotIn("may have arrived", error)
+
+    def test_a_number_taken_by_an_earlier_attempt_is_explained(self):
+        count, _, error = self.upload((1, GATEWAY), (1, "ERROR: The bundle version has already been used (409)"))
+        self.assertEqual(count, 2)
+        self.assertIn("may have arrived", error)
+
+    def test_altool_is_stopped_when_it_hangs(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(folder))
+        (folder / "xcrun").write_text('#!/bin/sh\necho "$@"\n[ "$6" = ios ] && [ "$4" = "a b.ipa" ] || exit 7\n[ -z "$HANG" ] || sleep 60\n')
+        (folder / "xcrun").chmod(0o755)
+        env = {"PATH": "%s:%s" % (folder, os.environ["PATH"]), "ASC_API_KEY_ID": "K", "ASC_API_ISSUER_ID": "I", "HANG": ""}
+        with mock.patch.dict(os.environ, env), mock.patch.object(release, "UPLOAD_TIMEOUT", 1):
+            self.assertEqual(release.run_altool("a b.ipa"), (0, "altool --upload-app -f a b.ipa -t ios --apiKey K --apiIssuer I\n"))
+            os.environ["HANG"] = "1"
+            self.assertIsNone(release.run_altool("a b.ipa")[0])
+
+
 class SigningSetupTest(Fixtures):
     def test_install_profile(self):
         with self.env():
@@ -218,24 +322,57 @@ class SigningSetupTest(Fixtures):
     def test_verify_app(self):
         app = self.tmp / "Runner.app"
         app.mkdir(exist_ok=True)
-        info = {"CFBundleIdentifier": release.BUNDLE_ID, "CFBundleName": "STL2STP",
-                "CFBundleDisplayName": "STL2STP", "CFBundleShortVersionString": release.RELEASE_VERSION,
-                "CFBundleVersion": "105", "ITSAppUsesNonExemptEncryption": False,
+        info = {"CFBundleIdentifier": release.BUNDLE_ID, "CFBundleName": "STEP Viewer",
+                "CFBundleDisplayName": "STEP Viewer", "CFBundleShortVersionString": release.RELEASE_VERSION,
+                "CFBundleVersion": "106", "ITSAppUsesNonExemptEncryption": False,
                 "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "zh-Hans"]}
         for language in release.LANGUAGES:
             (app / (language + ".lproj")).mkdir(exist_ok=True)
-            (app / (language + ".lproj") / "InfoPlist.strings").write_bytes(b"x")
+            (app / (language + ".lproj") / "InfoPlist.strings").write_bytes(plistlib.dumps(
+                {k: release.APP_NAMES[language] for k in ("CFBundleName", "CFBundleDisplayName")}, fmt=plistlib.FMT_BINARY))
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
-        with mock.patch("sys.stdout"):
-            release.verify_app(app, self.project())
+        code = app / "Frameworks/App.framework/App"
+        code.parent.mkdir(parents=True)
+        plain, tester = (b"\0" + release.EVERY_BUILD_TEXT + b"\0" + extra for extra in (b"", release.TEST_PAGE_TEXT))
+        for data, build, suffix, problem in (
+            (tester, 106, "-test", None), (plain, 107, "", None),
+            (plain, 106, "-test", "missing in"), (tester, 107, "", "is in this build"), (b"\0", 107, "", "cannot tell"),
+        ):
+            code.write_bytes(data)
+            (app / "Info.plist").write_bytes(plistlib.dumps(dict(info, CFBundleVersion=str(build))))
+            with mock.patch("sys.stdout"), mock.patch.dict(os.environ, GITHUB_REF=self.tag(build, suffix)):
+                if problem:
+                    with self.assertRaisesRegex(release.CheckError, problem):
+                        release.verify_app(app, self.project())
+                else:
+                    release.verify_app(app, self.project())
+        # The number must be that of the tag.
+        with mock.patch.dict(os.environ, GITHUB_REF=self.tag(106)):
+            with self.assertRaisesRegex(release.CheckError, "CFBundleVersion"):
+                release.verify_app(app, self.project())
+        patch = mock.patch.dict(os.environ, GITHUB_REF=self.tag(106))
+        patch.start()
+        self.addCleanup(patch.stop)
         (app / "Info.plist").write_bytes(plistlib.dumps(dict(info, CFBundleName="stl2stp_app")))
         with self.assertRaisesRegex(release.CheckError, "CFBundleName"):
             release.verify_app(app, self.project())
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
+        chinese = app / "zh-Hans.lproj" / "InfoPlist.strings"
+        for encoding in ("utf-8", "utf-16"):
+            chinese.write_bytes('"CFBundleName" = "STEP查看器";\n"CFBundleDisplayName" = "STEP查看器";\n'.encode(encoding))
+            self.assertEqual(release.localization_problems(info, app), [])
+        chinese.write_text('"CFBundleName" = "STEP查看器";\n"CFBundleDisplayName" = "STL2STP";\n', encoding="utf-8")
+        with self.assertRaisesRegex(release.CheckError, "zh-Hans: CFBundleDisplayName is 'STL2STP'"):
+            release.verify_app(app, self.project())
         (app / "en.lproj" / "InfoPlist.strings").unlink()
         (app / "en.lproj").rmdir()
         with self.assertRaisesRegex(release.CheckError, "lproj"):
             release.verify_app(app, self.project())
+
+    def test_the_texts_that_verify_app_looks_for_are_in_the_source(self):
+        lib = release.ROOT / "lib/step"
+        self.assertIn(release.TEST_PAGE_TEXT, (lib / "step_test_info.dart").read_bytes())
+        self.assertIn(release.EVERY_BUILD_TEXT, (lib / "incoming_files.dart").read_bytes())
 
 
 if __name__ == "__main__":

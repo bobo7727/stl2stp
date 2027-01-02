@@ -273,7 +273,7 @@ sequenceDiagram
 
 | 平台 | 位置 | 内容 |
 |---|---|---|
-| Linux | `app/linux/CMakeLists.txt` | 打包核心库（§build-test 1.3）；`runner/my_application.cc` 窗口标题 STL2STP、默认 430×900 |
+| Linux | `app/linux/CMakeLists.txt` | 打包核心库（§build-test 1.3）；`runner/my_application.cc` 窗口标题 STEP Viewer、默认 430×900 |
 | iOS | `app/ios/Runner/Info.plist` | 文件选择器用的 STL 导入类型（不声明文档类型，首发不支持“用其他应用打开”）、本地化；bundle id `com.stl2stp.stl2stpApp` |
 | iOS | `app/ios/Runner/AppDelegate.swift` | 目前是 Flutter 默认；需按 [mac-setup-guide.md §9.3](../mac-setup-guide.md) 加入 `stl2stp/background` 和 `stl2stp/memory` 两个 MethodChannel |
 | iOS | `app/tool/ios/build_ios_core.sh` | 编 iOS 静态 OCCT + 核心库并生成 xcconfig（未在 Mac 上运行过） |

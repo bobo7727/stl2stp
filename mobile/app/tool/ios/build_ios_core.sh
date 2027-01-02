@@ -50,16 +50,18 @@ ios_common=(
 build_occt() { # name sysroot archs
   local name=$1 sysroot=$2 archs=$3
   local B="$WORK/build-occt-$name" P="$WORK/occt-$name"
-  if [ "${REUSE_OCCT:-0}" = 1 ] && [ "$(cat "$P/.complete" 2>/dev/null)" = "$OCCT_SHA256 $archs $MIN_IOS" ]; then
+  if [ "${REUSE_OCCT:-0}" = 1 ] && [ "$(cat "$P/.complete" 2>/dev/null)" = "$OCCT_SHA256 $archs $MIN_IOS checks" ]; then
     echo "Reusing the OCCT install in $P"
     return
   fi
+  # OCCT's range checks stay on: a damaged STEP file then rather gives an error than a crash.
   # Always reconfigure so changed architectures/deployment targets invalidate
   # the affected outputs. CMake/Ninja still reuse work for unchanged inputs.
   cmake "${ios_common[@]}" -S "$WORK/OCCT-8.0.1" -B "$B" \
     -DCMAKE_OSX_SYSROOT="$sysroot" -DCMAKE_OSX_ARCHITECTURES="$archs" \
     -DINSTALL_DIR="$P" -DCMAKE_INSTALL_PREFIX="$P" \
     -DBUILD_LIBRARY_TYPE=Static \
+    -DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF \
     -DBUILD_MODULE_FoundationClasses=ON -DBUILD_MODULE_ModelingData=ON \
     -DBUILD_MODULE_ModelingAlgorithms=ON -DBUILD_MODULE_DataExchange=ON \
     -DBUILD_MODULE_ApplicationFramework=OFF -DBUILD_MODULE_Visualization=OFF \
@@ -69,7 +71,7 @@ build_occt() { # name sysroot archs
     -DUSE_FREEIMAGE=OFF -DUSE_RAPIDJSON=OFF -DUSE_DRACO=OFF -DUSE_TBB=OFF -DUSE_VTK=OFF
   cmake --build "$B" --parallel "$JOBS"
   cmake --install "$B"
-  printf '%s' "$OCCT_SHA256 $archs $MIN_IOS" >"$P/.complete"
+  printf '%s' "$OCCT_SHA256 $archs $MIN_IOS checks" >"$P/.complete"
 }
 
 build_core() { # name sysroot archs

@@ -130,7 +130,7 @@ const toggle = (on, act, dis) => `<div class="toggle ${on?'on':''} ${dis?'dis':'
 const V = {};
 V.onboarding1 = () => `<div class="screen">${status()}
  <div style="display:flex;justify-content:flex-end;padding:0 12px"><button class="navbtn" data-go="home">${t('common.skip')}</button></div>
- <div class="ob"><div class="art">${artMeshToSolid()}</div>
+ <div class="ob"><div class="art">${artModel()}</div>
   <div class="t-large" style="text-align:center">${t('onboarding.1.title')}</div>
   <p class="t-body c2" style="text-align:center;margin:12px 0 0">${t('onboarding.1.body')}</p>
   <div class="dots"><i class="on"></i><i></i></div>
@@ -138,7 +138,7 @@ V.onboarding1 = () => `<div class="screen">${status()}
 V.onboarding2 = () => `<div class="screen">${status()}
  <div style="display:flex;justify-content:space-between;padding:0 4px">${backBtn('onboarding1')}<span></span></div>
  <div class="ob"><div class="t-large" style="margin:16px 0 22px">${t('onboarding.2.title')}</div>
-  <div class="group">${[['import','#007AFF','onboarding.2.step1'],['cube','#34C759','onboarding.2.step2'],['share','#FF9500','onboarding.2.step3']].map(([i,c,k],n)=>
+  <div class="group">${[['cube','#007AFF','onboarding.2.step1'],['import','#34C759','onboarding.2.step2'],['share','#FF9500','onboarding.2.step3']].map(([i,c,k],n)=>
    `<div class="cell has-ic" style="min-height:76px"><span class="ic-badge" style="background:${c};width:44px;height:44px;border-radius:12px">${ic(i)}</span><div class="grow"><div class="t-cap c2">${n+1}</div><div class="t-headline">${t(k)}</div></div></div>`).join('')}</div>
   <div class="banner info" style="margin-top:20px">${ic('lock')}<div>${t('onboarding.2.privacy')}</div></div>
   <div style="flex:1"></div><div class="dots"><i></i><i class="on"></i></div>
@@ -305,12 +305,9 @@ function sheet(){ if (!S.sheet) return '';
   return ''; }
 
 /* ---------------- onboarding art ---------------- */
-function artMeshToSolid(){ return `<svg viewBox="0 0 300 190" width="300" height="190" aria-hidden="true">
- <g fill="none" stroke="var(--mesh)" stroke-width="1.4"><path d="M30 60 80 35 130 60 80 85z"/><path d="M30 60v70l50 25V85zM130 60v70l-50 25"/>
- <path d="M30 60 130 60M80 35 80 85M30 95 80 120 130 95M30 95l50-35 50 35M55 72l25 50M105 72 80 120M30 130 80 85 130 130M55 142V97M105 142V97"/></g>
- <path d="M146 95h22" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><path d="m162 87 10 8-10 8" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+function artModel(){ return `<svg viewBox="180 0 120 190" width="190" height="190" aria-hidden="true">
  <path d="M190 60 240 35 290 60 240 85z" fill="var(--accent)" opacity=".55"/><path d="M190 60v70l50 25V85z" fill="var(--accent)" opacity=".85"/><path d="M290 60v70l-50 25V85z" fill="var(--accent)"/>
- <text x="80" y="182" text-anchor="middle" font-size="13" fill="var(--label-2)">STL</text><text x="240" y="182" text-anchor="middle" font-size="13" fill="var(--label-2)">STEP / IGES</text></svg>`; }
+ <text x="240" y="182" text-anchor="middle" font-size="13" fill="var(--label-2)">STEP</text></svg>`; }
 
 /* ---------------- 3D viewer (software renderer; real app uses SceneKit / flutter_scene) ---------------- */
 const VIEW = {yaw:-0.75, pitch:0.45, zoom:1};

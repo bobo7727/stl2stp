@@ -10,6 +10,7 @@ import '../core/estimate.dart' show formatBytes, formatCount;
 import '../core/models.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
+import '../step/step_screen.dart' show openStep;
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/pro_card.dart';
@@ -122,14 +123,12 @@ class _BatchScreenState extends State<BatchScreen> {
     for (var i = 0; i < _inputs.length; i++) {
       if (_disposed) return;
       if (!_inspected.add(_inputs[i].path)) continue;
-      int? faces;
+      MeshInfo? info;
       try {
-        faces = (await state.engine.inspect(_inputs[i].path)).faces;
-      } catch (_) {
-        faces = null;
-      }
+        info = await state.engine.inspect(_inputs[i].path);
+      } catch (_) {}
       if (_disposed) return;
-      setState(() => _inputs[i] = _inputs[i].withFaces(faces));
+      setState(() => _inputs[i] = _inputs[i].withFaces(info?.faces, info?.size));
     }
     _inspecting = false;
     if (_disposed) return;
@@ -284,6 +283,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
   late final AppState _state;
   int? _backgroundTask;
   bool _ended = false;
+  late final VoidCallback _releaseIncoming;
 
   @override
   void initState() {
@@ -301,6 +301,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       maxFacesNow: () => state.maxFacesNow,
       onFileDone: (_, _) => state.recordConversion(),
     )..addListener(_changed);
+    _releaseIncoming = state.incoming.hold();
     WidgetsBinding.instance.addObserver(this);
     state.haptics.start();
     // One background task for the whole batch.
@@ -321,6 +322,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
       debugPrint('batch run failed: $e');
     }
     _ended = true;
+    _releaseIncoming();
     final id = _backgroundTask;
     _backgroundTask = null;
     if (id != null) await _state.background.end(id);
@@ -338,6 +340,7 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _releaseIncoming();
     _runner.removeListener(_changed);
     if (!_runner.finished) _runner.stop(BatchStopReason.cancelled);
     final id = _backgroundTask;
@@ -453,6 +456,15 @@ class _BatchRunningScreenState extends State<BatchRunningScreen> with WidgetsBin
                             ? '${s.t('batch.state.running')} · ${s.t('converting.stage.${it.stage!.name}')}'
                             : [s.t('batch.state.${it.state.name}'), _reason(s, it)].where((e) => e.isNotEmpty).join(' · '),
                         style: TextStyle(color: t.label2)),
+                    trailing: fin && it.state == BatchItemState.done && widget.settings.format == ExportFormat.step
+                        ? IconButton(
+                            key: const Key('batchView'),
+                            tooltip: s.t('step.view_named', {'name': p.basename(it.result!.outputPath)}),
+                            icon: Icon(Icons.view_in_ar_outlined, color: t.accent),
+                            onPressed: () =>
+                                openStep(context, it.result!.outputPath, stlSize: it.input.dimensions),
+                          )
+                        : null,
                   ),
               ]),
             ),

@@ -7,6 +7,7 @@ import os
   private var backgroundChannel: FlutterMethodChannel?
   private var memoryChannel: FlutterMethodChannel?
   private var storeHost: StoreChannelHost?
+  let openedFiles = OpenedFiles()
   private var backgroundTasks: [Int: UIBackgroundTaskIdentifier] = [:]
   private var nextTaskID = 1
 
@@ -17,10 +18,23 @@ import os
     GeneratedPluginRegistrant.register(with: self)
     // Start the one StoreKit 2 transaction listener as early as possible.
     Task { await StoreCoordinator.shared.begin() }
+    if let registrar = registrar(forPlugin: "Stl2StpStepView") {
+      registrar.register(StepViewFactory(messenger: registrar.messenger()), withId: "stl2stp/step_view")
+    }
     let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
     installNativeChannels()
     installStoreChannel()
+    installOpenedFiles()
     return launched
+  }
+
+  /// A STEP file from another app, at launch as well as later.
+  override func application(
+    _ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    guard OpenedFiles.accepts(url) else { return super.application(app, open: url, options: options) }
+    openedFiles.add(url)
+    return true
   }
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
@@ -28,11 +42,18 @@ import os
     // A host may attach its Flutter controller after didFinishLaunching.
     installNativeChannels()
     installStoreChannel()
+    installOpenedFiles()
   }
 
   override func applicationWillTerminate(_ application: UIApplication) {
     disposeNativeChannels()
+    openedFiles.dispose()
     super.applicationWillTerminate(application)
+  }
+
+  private func installOpenedFiles() {
+    guard !openedFiles.isInstalled, let registrar = registrar(forPlugin: "Stl2StpFiles") else { return }
+    openedFiles.install(messenger: registrar.messenger())
   }
 
   /// Independent of the background/memory channels so an early return there
@@ -81,10 +102,24 @@ import os
       switch call.method {
       case "available":
         result(Int(os_proc_available_memory()))
+      case "used":
+        result(Self.memoryInUse())
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  /// What iOS counts against this app's memory limit.
+  private static func memoryInUse() -> Int? {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let status = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    return status == KERN_SUCCESS ? Int(info.phys_footprint) : nil
   }
 
   private func beginBackgroundTask(name: String) -> Int? {

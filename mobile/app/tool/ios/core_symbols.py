@@ -40,7 +40,8 @@ def main():
     try:
         symbols = checked_symbols(
             (mobile / "core/include/stl2stp/stl2stp.h").read_text(encoding="utf-8"),
-            (mobile / "app/lib/core/ffi/bindings.dart").read_text(encoding="utf-8"),
+            "".join((mobile / "app/lib/core/ffi" / name).read_text(encoding="utf-8")
+                    for name in ("bindings.dart", "scene_bindings.dart")),
         )
     except (OSError, ValueError) as error:
         print("C API validation failed: " + str(error), file=sys.stderr)

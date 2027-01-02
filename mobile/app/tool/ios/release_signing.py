@@ -12,10 +12,19 @@
                       prints the installed path.
   configure-signing   Switch Runner's Release configuration of this checkout to
                       manual signing and write the export options.
-  verify-app APP      The archived app carries the expected identity.
+  build-args          The `flutter build` arguments that the pushed tag asks for.
+  verify-app APP      The archived app carries the expected identity, and the
+                      page for testers only if the tag ends in -test.
+  upload IPA          Send the IPA to App Store Connect with altool. After an
+                      HTTP 5xx or a timeout of Apple's, the same file again.
   codemagic-build-number COUNTER LATEST
                       For codemagic.yaml: the number to build, above both App
                       Store Connect's LATEST and every number GitHub has used.
+
+The tag in $GITHUB_REF decides what is built, from the same commit:
+  ios-testflight/1.1.0-N-test  for testers, with the page of measurements
+  ios-testflight/1.1.0-N       for the App Store, without it
+N is the +N of pubspec.yaml; after a test build of it, N+1 is for the App Store.
 
 Standard library plus the openssl command. Secrets come from the environment;
 they are never printed, and the logs of this public repository must not carry
@@ -29,6 +38,7 @@ import json
 import os
 import plistlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -37,18 +47,29 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parents[2]  # mobile/app
 BUNDLE_ID = "com.stl2stp.stl2stpApp"
-RELEASE_VERSION = "1.0.2"
-# 1.0.1 (104) is uploaded. App Store Connect is asked too; this holds even if
+RELEASE_VERSION = "1.1.0"
+# 1.0.2 (105) is uploaded. App Store Connect is asked too; this holds even if
 # its answer misses a build.
-UPLOADED_BUILD = 104
-LANGUAGES = ("en", "zh-Hans")
+UPLOADED_BUILD = 105
+# Under the icon. iOS takes the English name for every other language.
+APP_NAMES = {"en": "STEP Viewer", "zh-Hans": "STEP查看器"}
+LANGUAGES = tuple(APP_NAMES)
 ASC_SECRETS = ("ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID")
 SECRET_NAMES = ("IOS_DIST_P12_BASE64", "IOS_DIST_P12_PASSWORD", "IOS_PROFILE_BASE64") + ASC_SECRETS
 RUNNER_RELEASE_ID = "97C147071CF9000F007C117D"
 ASC_API = "https://api.appstoreconnect.apple.com/v1/"
+
+
+TAG_PREFIX = "refs/tags/ios-testflight/"
+TEST_DEFINE = "--dart-define=STL2STP_TEST_INFO=true"
+# In the compiled Dart code: a text of the page for testers (lib/step/step_test_info.dart),
+# and one that every build has (lib/step/incoming_files.dart).
+TEST_PAGE_TEXT = b"Turn for 10 s"
+EVERY_BUILD_TEXT = b"stl2stp/files"
 
 
 class CheckError(Exception):
@@ -163,6 +184,28 @@ def pubspec_build_number(root=ROOT):
     return int(match.group(2))
 
 
+def tagged_build(ref=None, root=ROOT):
+    """(build number, for testers) of the tag. Anything but an exact tag fails,
+    so a typing error cannot turn into the other kind of build."""
+    ref = os.environ.get("GITHUB_REF", "") if ref is None else ref
+    first = pubspec_build_number(root)
+    match = re.fullmatch(re.escape(TAG_PREFIX + RELEASE_VERSION) + r"-([1-9][0-9]*)(-test)?", ref)
+    if not match:
+        raise CheckError("not a release tag: %r; expected ios-testflight/%s-%d-test or ios-testflight/%s-%d"
+                         % (ref, RELEASE_VERSION, first, RELEASE_VERSION, first + 1))
+    build, test = int(match.group(1)), bool(match.group(2))
+    # The commit's own number, or the next one for the App Store build after it.
+    allowed = (first,) if test else (first, first + 1)
+    if build not in allowed:
+        raise CheckError("%s build %d does not fit pubspec.yaml's +%d" % ("test" if test else "App Store", build, first))
+    return build, test
+
+
+def build_args(ref=None, root=ROOT):
+    build, test = tagged_build(ref, root)
+    return ["--build-number=%d" % build] + ([TEST_DEFINE] if test else [])
+
+
 def _b64url(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=")
 
@@ -227,12 +270,12 @@ def latest_build_number(token, fetch=fetch_json):
 
 
 def codemagic_build_number(counter, latest, root=ROOT):
-    """GitHub uploads exactly pubspec's +N, so staying above it also covers an
-    upload that App Store Connect does not list yet."""
+    """GitHub uploads pubspec's +N and the number after it, so staying above both
+    also covers an upload that App Store Connect does not list yet."""
     if not re.fullmatch(r"[1-9][0-9]*", latest):
         # The app has builds, so an empty or odd answer is a failed lookup.
         raise CheckError("no latest build number from App Store Connect: %r" % latest)
-    return max(counter, int(latest) + 1, pubspec_build_number(root) + 1)
+    return max(counter, int(latest) + 1, pubspec_build_number(root) + 2)
 
 
 def check_asc_ids():
@@ -246,7 +289,7 @@ def check_asc_ids():
 
 def check_build_number(fetch=fetch_json, root=ROOT):
     check_asc_ids()
-    build = pubspec_build_number(root)
+    build, test = tagged_build(root=root)
     if build <= UPLOADED_BUILD:
         raise CheckError("build number %d is not above %d, which is uploaded" % (build, UPLOADED_BUILD))
     with tempfile.TemporaryDirectory() as scratch:  # mode 0700, removed on exit
@@ -256,7 +299,8 @@ def check_build_number(fetch=fetch_json, root=ROOT):
         latest = latest_build_number(token, fetch)
     if build <= latest:
         raise CheckError("build number %d is not above App Store Connect's %d; raise it in pubspec.yaml" % (build, latest))
-    print("OK build number %d is above App Store Connect's %d" % (build, latest))
+    print("OK build number %d is above App Store Connect's %d; %s"
+          % (build, latest, "for testers" if test else "for the App Store"))
 
 
 def preflight(fetch=fetch_json, root=ROOT):
@@ -336,17 +380,44 @@ def localization_problems(info, folder):
     missing = [l for l in found if not (Path(folder) / (l + ".lproj") / "InfoPlist.strings").is_file()]
     if missing:
         problems.append("InfoPlist.strings missing for %r" % missing)
+    for language in sorted(set(found) & set(LANGUAGES) - set(missing)):
+        strings = read_strings(Path(folder) / (language + ".lproj") / "InfoPlist.strings")
+        for key in ("CFBundleDisplayName", "CFBundleName"):
+            if strings.get(key) != APP_NAMES[language]:
+                problems.append("%s: %s is %r, not %r" % (language, key, strings.get(key), APP_NAMES[language]))
     return problems
 
 
+def read_strings(path):
+    """A .strings file: text in the source, a binary plist (or UTF-16) in a built app."""
+    data = Path(path).read_bytes()
+    try:
+        return plistlib.loads(data)
+    except (plistlib.InvalidFileException, ValueError, ExpatError):
+        text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8")
+        return dict(re.findall(r'^\s*"?([^"=]+?)"?\s*=\s*"([^"]*)";', text, re.M))
+
+
+def check_test_page(app, wanted):
+    """Looks into the compiled Dart code, so it holds however the app was built."""
+    code = (Path(app) / "Frameworks/App.framework/App").read_bytes()
+    if EVERY_BUILD_TEXT not in code:
+        raise CheckError("cannot tell whether the page for testers is in the app: no known text found")
+    found = TEST_PAGE_TEXT in code
+    if found != wanted:
+        raise CheckError("the page for testers is %s this build" % ("missing in" if wanted else "in"))
+    print("OK the page for testers is %s" % ("in this test build" if found else "not in this App Store build"))
+
+
 def verify_app(app, root=ROOT):
+    build, test = tagged_build(root=root)
     info = plistlib.loads((Path(app) / "Info.plist").read_bytes())
     expected = {
         "CFBundleIdentifier": BUNDLE_ID,
-        "CFBundleName": "STL2STP",
-        "CFBundleDisplayName": "STL2STP",
+        "CFBundleName": APP_NAMES["en"],
+        "CFBundleDisplayName": APP_NAMES["en"],
         "CFBundleShortVersionString": RELEASE_VERSION,
-        "CFBundleVersion": str(pubspec_build_number(root)),
+        "CFBundleVersion": str(build),
         "ITSAppUsesNonExemptEncryption": False,
     }
     wrong = ["%s is %r, not %r" % (k, info.get(k), v) for k, v in expected.items() if info.get(k) != v]
@@ -355,7 +426,61 @@ def verify_app(app, root=ROOT):
     problems = localization_problems(info, app)
     if problems:
         raise CheckError("; ".join(problems))
+    check_test_page(app, test)
     print("OK %s %s (%s)" % (BUNDLE_ID, RELEASE_VERSION, info["CFBundleVersion"]))
+
+
+UPLOAD_RETRIES = 3
+UPLOAD_PAUSE = 60  # seconds
+# An upload takes about 2.5 minutes. Four of these and the pauses still fit in the job.
+UPLOAD_TIMEOUT = 15 * 60
+_REFUSED = re.compile(r"ITMS-\d+|status code: 4\d\d|\(4\d\d\) HTTP|already been (?:used|uploaded)|previously uploaded", re.I)
+_TRANSIENT = re.compile(r"status code: 5\d\d|\(5\d\d\) HTTP|\bHTTP(?: error)? 5\d\d\b|timed[ -]?out|\btime-?out\b", re.I)
+
+
+def run_altool(ipa):
+    """(exit status, output); None as status when it was stopped for taking too long."""
+    command = ["xcrun", "altool", "--upload-app", "-f", str(ipa), "-t", "ios",
+               "--apiKey", os.environ["ASC_API_KEY_ID"], "--apiIssuer", os.environ["ASC_API_ISSUER_ID"]]
+    # Its own process group: xcrun's child must end too.
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        output, _ = process.communicate(timeout=UPLOAD_TIMEOUT)
+        return process.returncode, output.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        return None, output.decode("utf-8", "replace")
+
+
+def upload_result(status, output):
+    """"ok", "retry" or "failed"."""
+    if status == 0 and not re.search(r"UPLOAD FAILED|ERROR ITMS|Failed to upload", output):  # it has exited 0 on failure
+        return "ok" if re.search(r"UPLOAD SUCCEEDED|No errors uploading", output) else "failed"
+    errors = "\n".join(line for line in output.splitlines() if " WARN: " not in line)
+    if _REFUSED.search(errors):
+        return "failed"
+    return "retry" if status is None or _TRANSIENT.search(errors) else "failed"
+
+
+def upload(ipa, run=run_altool, sleep=time.sleep):
+    check_asc_ids()
+    for attempt in range(1 + UPLOAD_RETRIES):
+        if attempt:
+            print("Apple's server did not answer; retry %d of %d in %d s" % (attempt, UPLOAD_RETRIES, UPLOAD_PAUSE), flush=True)
+            sleep(UPLOAD_PAUSE)
+        status, output = run(ipa)
+        print(output, flush=True)
+        result = upload_result(status, output)
+        if result == "ok":
+            print("OK uploaded")
+            return
+        if result == "failed":
+            break
+    ended = "stopped after %d s" % UPLOAD_TIMEOUT if status is None else "altool exit %d" % status
+    hint = ("; an earlier attempt may have arrived all the same, so look for this build in App Store Connect "
+            "before building again") if attempt else ""
+    raise CheckError("upload (%s)%s" % (ended, hint))
 
 
 def main(argv=None):
@@ -364,6 +489,7 @@ def main(argv=None):
     sub.required = True
     sub.add_parser("preflight")
     sub.add_parser("check-build-number")
+    sub.add_parser("build-args")
     d = sub.add_parser("decode")
     d.add_argument("env")
     d.add_argument("path", type=Path)
@@ -373,6 +499,8 @@ def main(argv=None):
     c.add_argument("--export-options", type=Path, required=True)
     v = sub.add_parser("verify-app")
     v.add_argument("app", type=Path)
+    u = sub.add_parser("upload")
+    u.add_argument("ipa", type=Path)
     m = sub.add_parser("codemagic-build-number")
     m.add_argument("counter", type=int)
     m.add_argument("latest")
@@ -383,12 +511,16 @@ def main(argv=None):
             preflight()
         elif args.command == "check-build-number":
             check_build_number()
+        elif args.command == "build-args":
+            print("\n".join(build_args()))
         elif args.command == "decode":
             write_private(args.path, decode_secret(args.env))
         elif args.command == "install-profile":
             print(install_profile()[0])
         elif args.command == "codemagic-build-number":
             print(codemagic_build_number(args.counter, args.latest))
+        elif args.command == "upload":
+            upload(args.ipa)
         elif args.command == "verify-app":
             verify_app(args.app)
         else:

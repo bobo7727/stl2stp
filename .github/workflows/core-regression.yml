@@ -21,11 +21,18 @@ jobs:
           python3 tool/ios/test_app_icons.py
           python3 tool/ios/test_release_signing.py
           python3 tool/ios/test_localizations.py
+          python3 tool/ios/test_store_screenshots.py
+          python3 tool/ios/core_symbols.py
+          python3 tool/ios/test_build_ios_core.py
 
       - name: Install toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 ca-certificates curl
+
+      # Also a check before every release build.
+      - name: OCCT discovery test
+        run: python3 mobile/tools/tests/test_occt_discovery.py
 
       - name: Cache OCCT 8.0.1 install
         id: occt-cache
@@ -53,6 +60,28 @@ jobs:
       - name: Run ctest
         working-directory: mobile
         run: ctest --test-dir build/core-linux --output-on-failure
+
+      # The app's own tests, with the engine that was just tested. The STEP viewer
+      # opens real files here.
+      - name: Install Flutter 3.38.7
+        working-directory: mobile/app
+        run: >-
+          tool/ios/install_flutter.sh stable/linux/flutter_linux_3.38.7-stable.tar.xz
+          2d72de31119ccba1421391aa9ab53891a3e4905987a13f8272766ad78e3bbf93
+
+      - name: Flutter analyze and test
+        working-directory: mobile/app
+        run: |
+          cmake -S ../core -B ../build/core-shared -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+            -DOCCT_ROOT="$PWD/../build/occt/install" -DSTL2STP_WITH_OCCT=ON \
+            -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DSTL2STP_BUILD_CLI=OFF
+          cmake --build ../build/core-shared
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          export STL2STP_CORE_LIB="$PWD/../build/core-shared/libstl2stp-core.so" STL2STP_CORE_REQUIRED=1
+          flutter test
 
       - name: Show regression timings
         if: always()

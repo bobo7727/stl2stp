@@ -657,7 +657,7 @@ void main() {
     await show(tester, st);
     for (final text in [
       'Import STL File',
-      'Select multiple files',
+      'Select multiple STL files',
       'History',
       'part.step',
       'Settings',
@@ -665,7 +665,7 @@ void main() {
       'Convert up to 50 files at once',
       'See what’s included',
       'Close and don’t show again',
-      'Import an STL on the left', // the right pane
+      'import an STL on the left', // the right pane
     ]) {
       expect(find.semantics.byPredicate((n) => n.label.contains(text) || n.tooltip.contains(text)), findsAtLeast(1),
           reason: text);
@@ -691,6 +691,26 @@ void main() {
     expect(find.byType(DoneScreen), findsOneWidget);
     expect(card('home'), findsOneWidget);
     expect(anyCard, findsOneWidget, reason: 'the one in the home column is enough');
+  });
+
+  testWidgets('small iPhone, large text: all stages of a conversion can be reached', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.35;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final st = await makeState(tester, size: const Size(375, 667));
+    engine.gate = Completer();
+    final model = _model(100);
+    await tester.pumpWidget(Stl2StpApp(
+        state: st, homeOverride: ConvertingScreen(request: st.requestFor(model.info, const ConvertSettings()), model: model)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    final last = find.byIcon(Icons.radio_button_unchecked).last;
+    await tester.ensureVisible(last);
+    await tester.pump();
+    final cancel = tester.getRect(find.byKey(const Key('cancelButton')));
+    expect(tester.getRect(last).bottom, lessThan(cancel.top));
+    expect(cancel.bottom, lessThanOrEqualTo(667), reason: 'the way out stays on the screen');
+    engine.gate!.complete();
+    await tester.pumpAndSettle();
   });
 
   group('layout', () {

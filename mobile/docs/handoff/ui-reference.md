@@ -72,7 +72,7 @@ flowchart TD
 |---|---|---|
 | 右上“?” | 打开帮助页 | `help.open`（tooltip）/ `helpButton` |
 | 右上齿轮 | 打开设置 | `home.settings`（tooltip）/ `settingsButton` |
-| 标题 + 标语 | “STL2STP”“让网格模型重新可编辑” | `home.title`、`app.tagline` |
+| 标题 + 标语 | “STEP查看器”“查看 STEP 模型，也能把 STL 转成 STEP / IGES” | `home.title`、`app.tagline` |
 | 演示模式横幅（黄） | 只在找不到核心库或 `STL2STP_DEMO=1` 时显示 | `x.demo_banner` |
 | 导入卡片 | 点按 → 系统文件选择器（只选 .stl）；选择器不可用（如 WSLg）时弹“输入 STL 文件路径”对话框 | `home.import`、`home.import_hint`、`x.open_path.*` / `importCard`、`pathField` |
 | 拖放（桌面） | 把文件拖进窗口：取第一个 `.stl`；拖入时显示“松开即可导入”；非 STL 提示“只支持 .stl 文件” | `x.drop_here`、`x.drop_not_stl` |
@@ -297,7 +297,7 @@ cd "$(git rev-parse --show-toplevel)/mobile" && python3 app/tool/gen_ui_docs.py
 | 页面 | 主要源文件 | 文案键前缀 | 主要 Key |
 |---|---|---|---|
 | 引导 | `screens/onboarding_screen.dart` | `onboarding.*`、`common.*` | `onboardingNext` |
-| 首页 | `screens/home_screen.dart`、`widgets/stl_drop.dart` | `home.*`、`import.*`、`x.sample`、`x.drop_*`、`x.split.placeholder` | `importCard`、`sampleButton`、`helpButton`、`settingsButton`、`splitLeft` |
+| 首页 | `screens/home_screen.dart`、`widgets/stl_drop.dart` | `home.*`、`import.*`、`x.sample`、`x.drop_*`、`x.split.placeholder` | `stepCard`、`importCard`、`sampleButton`、`helpButton`、`settingsButton`、`splitLeft` |
 | 导入流程 | `screens/flow.dart` | `x.open_path.*`、`import.loading`、`x.share_unavailable`、`x.saved_to` | `pathField` |
 | 预览 | `screens/preview_screen.dart`、`widgets/mesh_viewer.dart` | `preview.*`、`export.*`、`preset.*`、`advanced.*`、`x.weld*`、`estimate.*`、`est.*`、`warn.*`、`convert.button` | `formatSegment`、`preset_*`、`advancedToggle`、`simplifySwitch`、`weldSwitch`、`estimateLine`、`convertButton`、`previewHelp` |
 | 内存对话框 | `screens/memory_dialog.dart` | `x.memory.*` | |
@@ -312,7 +312,7 @@ cd "$(git rev-parse --show-toplevel)/mobile" && python3 app/tool/gen_ui_docs.py
 
 ## 12. 宽屏分栏、滑动、分享、语言、深浅色、无障碍
 
-- **宽屏分栏（iPad / 宽窗口）**：宽度 ≥ 900，或（最短边 ≥ 600 且宽度 ≥ 700）时启用（`splitMinWidth`、`splitTabletWidth`）。左栏（Key `splitLeft`）= 首页内容 + 全部历史；右栏 = 独立 Navigator（`detailNavigatorKey`），预览 → 转换 → 完成/错误都在右栏进行，未打开模型时显示占位“在左边导入 STL，或从记录里分享”（`x.split.placeholder`）。预览页宽度 ≥ 760 时采用双列布局。截图 26、27。注意：800×600 的窗口满足条件，会被当作平板。
+- **宽屏分栏（iPad / 宽窗口）**：宽度 ≥ 900，或（最短边 ≥ 600 且宽度 ≥ 700）时启用（`splitMinWidth`、`splitTabletWidth`）。左栏（Key `splitLeft`）= 首页内容 + 全部历史；右栏 = 独立 Navigator（`detailNavigatorKey`），预览 → 转换 → 完成/错误都在右栏进行，未打开模型时显示占位“在左侧打开 STEP 或导入 STL，也可以从转换记录分享”（`x.split.placeholder`）。预览页宽度 ≥ 760 时采用双列布局。截图 26、27。注意：800×600 的窗口满足条件，会被当作平板。
 - **历史滑动**：见 §10.1。
 - **拖放**：见 §3，仅桌面（`desktop_drop`）。
 - **分享**：`share_plus`（iOS 分享面板，iPad 上以按钮位置为锚点）；桌面没有分享面板 → 复制路径。

@@ -95,10 +95,11 @@ void main() {
     });
   });
 
-  test('Info.plist: no "open with" entry, the .stl type for the picker stays', () {
+  test('Info.plist: other apps can hand over STEP files only, the .stl type for the picker stays', () {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
-    expect(plist, isNot(contains('CFBundleDocumentTypes')));
-    expect(plist, isNot(contains('LSSupportsOpeningDocumentsInPlace')));
+    final documents = RegExp(r'<key>CFBundleDocumentTypes</key>\s*(<array>[\s\S]*?\n\t</array>)').firstMatch(plist)![1]!;
+    expect(RegExp(r'<string>(com\.[^<]+)</string>').allMatches(documents).map((m) => m[1]), ['com.stl2stp.step']);
+    expect(plist, matches(RegExp(r'<key>LSSupportsOpeningDocumentsInPlace</key>\s*<false/>')));
     expect(plist, contains('UTImportedTypeDeclarations'));
     expect(plist, contains('<string>stl</string>'));
   });

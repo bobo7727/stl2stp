@@ -21,6 +21,7 @@ Objective-C++ bridge 只需包含此头文件并持有 opaque `stl2stp_handle*`�
 | `stl2stp_export_step` | 按 ORIGINAL / SEWING 模式写 STEP，可返回导出前的 topology |
 | `stl2stp_export_iges` | 同一 B-Rep 管线写 IGES，可返回导出前 B-Rep topology |
 | `stl2stp_read_step` | STEP read-back，返回 unique topology counts，不改变当前网格 |
+| `stl2stp_scene_*` | 看 STEP：三角形、颜色、边线、装配树，见文末“看 STEP” |
 
 `stl2stp_mesh_stats` 的 `minimum[3]` / `maximum[3]` 顺序均为 x/y/z。
 `stl2stp_topology` 的 solids/shells/faces/edges/vertices 使用 `TopExp::MapShapes`
@@ -515,3 +516,43 @@ ctest --test-dir build/core-mesh-only --output-on-failure
 
 该模式仅供开发诊断，明确 warning，不执行 OCCT tests，不提供 install target；
 exchange API 返回 `STL2STP_ERROR_OCCT`。其通过不能替代完整构建/全部 CTest 验收。
+
+## 看 STEP：`stl2stp_scene_*`
+
+把 STEP 文件变成可显示的数据：每个零件的三角形、法向、按颜色分段的索引、CAD 边线，以及装配树
+（名称、位置、颜色）。单位统一为 mm。完整规则写在 `stl2stp.h` 里，这里只列要点。
+
+```c
+stl2stp_scene* scene = stl2stp_scene_create();
+/* 后台线程：*/ status = stl2stp_scene_load(scene, path, NULL);  /* 阻塞到读完 */
+/* 界面线程，读取期间反复调用：*/
+stl2stp_scene_get_info(scene, &info);            /* 阶段、进度、已就绪零件数 */
+stl2stp_scene_get_node(scene, i, &node);         /* info.stage >= MESHING 之后可用 */
+stl2stp_scene_get_mesh(scene, node.mesh, &mesh); /* NOT_READY = 稍后再问 */
+stl2stp_scene_destroy(scene);
+```
+
+- **线程**：只有 `load` 阻塞，其余函数立即返回，可在任何线程调用，读取期间也可以。一个 scene 只读一个文件。
+  读 STEP 与 STL 转换共用 OCCT 的全局设置，轮流进行，后来的一方等待。没有回调，界面自己查询。
+- **内存**：返回的字符串和数组都归 scene，在 `destroy` 之前一直有效且不变，调用方不要释放。
+- **取消**：`cancel` 让 `load` 返回 `ERROR_CANCELLED`，要等 OCCT 走到能停的地方，一般不到 1 秒。界面要马上离开时
+  直接 `destroy`：读取期间允许调用，立即返回，内存在 `load` 返回时释放；之后不能再用这个 scene 和它给出的指针。
+- **返回码**：`OK`；`WARNING_PARTIAL` 表示能看，但缺了面、零件、颜色或外部文件，数量在 `info` 里；其余为错误。
+  新增 `ERROR_TRUNCATED`（-9，文件不完整）、`ERROR_TOO_LARGE`（-10，超过文件大小或三角形上限）、
+  `ERROR_NOT_READY`（-11，还没读到这里）。`stl2stp_scene_error` 给出英文说明，界面应按返回码写自己的文案。
+- **上限**：`max_file_bytes`、`max_memory_bytes`、`max_triangles`。内存每 50 ms 查一次，可能短暂超出；
+  iOS 上不填时自动取“当前占用 + 系统剩余的 70%”。
+- **单位**：`length_unit` 为空表示文件没写单位，按 mm 处理，界面应提示。
+- **尺寸**：`minimum` / `maximum` 沿模型坐标轴；读完之前是估计值；`has_curved_faces` 为 1 时曲面用平面三角形近似，
+  尺寸略小于真实值。
+- **坏文件**：OCCT 遇到坏引用会直接崩溃，所以先检查再转换：坏的面去掉并计数，结构坏了就拒绝。检查范围包括注释和
+  括号、样条的次数和控制点数、文件自带三角形的序号；OCCT 转换时丢掉的面和零件也计入缺失数。仍不能保证覆盖所有情况，
+  应用应记住正在打开的文件，并在 `info.activity` 长时间不变时让用户放弃。
+- **装配上限**：转换之前先数。超过 200,000 个零件实例返回 `ERROR_TOO_LARGE`，嵌套超过 200 层返回 `ERROR_FORMAT`。
+- **外部文件**：文件里引用的其他文件从不打开，只计数（`external_files_missing`：在这里没有形状的零件用到的文件个数，给完整零件附带的图纸、说明不算）；零件全在外部文件里时返回 `ERROR_EMPTY`。
+- **停不下来的读取**：取消或 `destroy` 之后，如果 OCCT 超过 20 秒还没停，等着的转换或读取返回 `ERROR_BUSY`（-12），
+  不再无限等待；那次读取真的结束后自动恢复，否则需要重启应用。
+- **越界检查**：iOS 的 OCCT 构建保留 OCCT 自己的下标检查，当最后一道防线：多数越界会变成错误，而不是崩溃。
+
+测试：`stl2stp.step_viewer_files`、`_damage`、`_random`（`core/tests/step/`），包含曾经崩溃、卡死或漏报的文件（都由脚本生成），1500 个固定种子的随机损坏文件
+（引用、数字、注释、外部引用、文件自带三角形、样条），以及把几个小文件里的引用、数字和列表逐个改坏。

@@ -33,6 +33,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
   String? _autoCancelKey;
   bool _running = true;
   int? _backgroundTask;
+  late final VoidCallback _releaseIncoming;
 
   /// Time spent with the app in the background during this conversion.
   final _backgroundClock = Stopwatch();
@@ -47,6 +48,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     super.initState();
     final state = _state = AppScope.read(context);
     _cancel = state.engine.newCancelToken();
+    _releaseIncoming = state.incoming.hold();
     WidgetsBinding.instance.addObserver(this);
     state.haptics.start();
     // iOS: keep running for a while if the user leaves the app (no-op elsewhere).
@@ -65,6 +67,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
     if (_running) _cancel.cancel();
     _tick?.cancel();
     _endBackgroundTask();
+    _releaseIncoming(); // the next page is there by now
     super.dispose();
   }
 
@@ -153,6 +156,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
       CoreStatus.errorCancelled => ErrorKind.cancelled,
       CoreStatus.errorFreeLimit => ErrorKind.freeLimit,
       CoreStatus.errorBusy => ErrorKind.busy,
+      CoreStatus.errorStuck => ErrorKind.restart,
       CoreStatus.errorMemory => ErrorKind.memory,
       CoreStatus.errorEmpty => ErrorKind.empty,
       CoreStatus.errorFormat => ErrorKind.format,
@@ -180,6 +184,7 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
             case ErrorKind.io:
             case ErrorKind.generic:
             case ErrorKind.busy:
+            case ErrorKind.restart:
               _retry(ctx, model, settings);
             default:
               pickStl(ctx).then((path) {
@@ -240,40 +245,46 @@ class _ConvertingScreenState extends State<ConvertingScreen> with WidgetsBinding
         appBar: AppBar(title: Text(s.t('converting.title')), automaticallyImplyLeading: false),
         body: SafeArea(
           child: Column(children: [
-            const SizedBox(height: 24),
-            ProgressRing(value: pr?.overall ?? 0),
-            const SizedBox(height: 16),
-            Text(p.basename(widget.request.outputPath),
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.label)),
-            Text(s.t('converting.elapsed', {'t': elapsed}),
-                style: TextStyle(fontSize: 13, color: t.label2, fontFeatures: tabular)),
-            const SizedBox(height: 24),
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (final (i, st) in _stages.indexed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(children: [
-                          if (i < currentIdx)
-                            Icon(Icons.check_circle, color: t.success, size: 22)
-                          else if (i == currentIdx)
-                            Icon(Icons.radio_button_checked, color: t.accent, size: 22)
-                          else
-                            Icon(Icons.radio_button_unchecked, color: t.label3, size: 22),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(s.t('converting.stage.${st.name}'),
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: i == currentIdx ? FontWeight.w600 : FontWeight.normal,
-                                    color: i > currentIdx ? t.label3 : t.label)),
+              // With large text on a small screen the stages need more than there is.
+              child: SingleChildScrollView(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(children: [
+                    const SizedBox(height: 24),
+                    ProgressRing(value: pr?.overall ?? 0),
+                    const SizedBox(height: 16),
+                    Text(p.basename(widget.request.outputPath),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.label)),
+                    Text(s.t('converting.elapsed', {'t': elapsed}),
+                        style: TextStyle(fontSize: 13, color: t.label2, fontFeatures: tabular)),
+                    const SizedBox(height: 24),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final (i, st) in _stages.indexed)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(children: [
+                              if (i < currentIdx)
+                                Icon(Icons.check_circle, color: t.success, size: 22)
+                              else if (i == currentIdx)
+                                Icon(Icons.radio_button_checked, color: t.accent, size: 22)
+                              else
+                                Icon(Icons.radio_button_unchecked, color: t.label3, size: 22),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(s.t('converting.stage.${st.name}'),
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: i == currentIdx ? FontWeight.w600 : FontWeight.normal,
+                                        color: i > currentIdx ? t.label3 : t.label)),
+                              ),
+                            ]),
                           ),
-                        ]),
-                      ),
+                      ]),
+                    ),
                   ]),
                 ),
               ),

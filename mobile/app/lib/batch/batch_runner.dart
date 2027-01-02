@@ -6,7 +6,7 @@ import '../core/models.dart';
 
 /// One file picked for a batch.
 class BatchInput {
-  const BatchInput({required this.path, required this.name, required this.size, this.faces});
+  const BatchInput({required this.path, required this.name, required this.size, this.faces, this.dimensions});
   final String path;
   final String name;
   final int size;
@@ -14,7 +14,11 @@ class BatchInput {
   /// Face count from `inspect`; null = could not be read (not part of the run).
   final int? faces;
 
-  BatchInput withFaces(int? f) => BatchInput(path: path, name: name, size: size, faces: f);
+  /// Size of the mesh along X, Y and Z, from `inspect` too.
+  final List<double>? dimensions;
+
+  BatchInput withFaces(int? f, [List<double>? dimensions]) =>
+      BatchInput(path: path, name: name, size: size, faces: f, dimensions: dimensions);
 }
 
 const batchLimitFaces = 2000000;
@@ -244,7 +248,8 @@ class BatchRunner extends ChangeNotifier {
         settings: settings,
         faces: faces,
         maxFaces: maxFacesNow?.call(),
-      memoryBudgetBytes: budgetBytes,
+        memoryBudgetBytes: budgetBytes,
+        sourceSize: it.input.dimensions,
       );
       token = _current = engine.newCancelToken();
       ConvertResult r;

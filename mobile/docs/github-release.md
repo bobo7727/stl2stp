@@ -25,8 +25,17 @@
 
 ## 发版
 
-1. `mobile/app/pubspec.yaml` 的 `version: 1.0.2+N`：N 就是构建号，必须大于 App Store Connect 里已有的最大值（已上传 104）。
-2. 提交合入后打 tag 并推送：`git tag ios-testflight/1.0.2-N <提交> && git push origin ios-testflight/1.0.2-N`。
+1. `mobile/app/pubspec.yaml` 的 `version: 1.1.0+N`：N 就是构建号，必须大于 App Store Connect 里已有的最大值（已上传 105）。
+2. 打 tag 并推送：`git tag <tag> <提交> && git push origin <tag>`。同一个提交可以打两个，由 tag 决定打哪种包：
+
+| tag | 构建号 | 测试信息页 | 用途 |
+| --- | --- | --- | --- |
+| `ios-testflight/1.1.0-N-test` | N | 有（`STL2STP_TEST_INFO=true`） | 只在 TestFlight 里测试，不要提交审核 |
+| `ios-testflight/1.1.0-<N+1>`，没打测试版时也可以用 N | N+1 或 N | 没有（默认） | 正式版 |
+
+   先推测试版，上传成功后再推正式版：构建号必须比 App Store Connect 里的大。其他写法（拼错、号码不对）在第一步就停止。
+   打包后会检查编译好的代码里有没有测试信息页，和 tag 不符就不上传。
+   修改后重新打包，先把 `+N` 提到已上传的最大号之上。
 3. 文件进入默认分支后，也可以在 Actions 页 Run workflow，但 **Use workflow from 必须选这类 tag**。
 
-两个 Linux job 依次跑：先 Dart 分析和测试（无密钥），通过后才做密钥、证书、描述文件、构建号预检；都通过才开 macOS job。macOS job 每次从源码编译 OCCT，不用缓存。上传成功后仍要等 Apple 处理。
+两个 Linux job 依次跑：先 Dart 分析和测试（无密钥），通过后才做密钥、证书、描述文件、构建号预检；都通过才开 macOS job。macOS job 每次从源码编译 OCCT，不用缓存。上传时遇到 Apple 的 5xx 或超时，用同一个 IPA 重试，最多 3 次，每次间隔 1 分钟；其他错误直接失败。如果重试后报构建号已被使用，先去 App Store Connect 看这个构建是不是已经传上去了。上传成功后仍要等 Apple 处理。

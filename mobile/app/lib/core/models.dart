@@ -18,6 +18,10 @@ abstract final class CoreStatus {
   static const errorMemory = -7;
   static const errorInternal = -8;
 
+  /// A STEP file that the user has left is still being read and does not stop.
+  /// Conversions work again after the app was restarted.
+  static const errorStuck = -12;
+
   /// Dart-side only (not a core status): after simplification the mesh still
   /// has more faces than the free tier allows. [ConvertResult.facesAfterSimplify]
   /// holds the real count.
@@ -240,7 +244,8 @@ class ConvertRequest {
       required this.settings,
       required this.faces,
       this.maxFaces,
-      this.memoryBudgetBytes});
+      this.memoryBudgetBytes,
+      this.sourceSize});
   final String inputPath;
   final String outputPath;
   final ConvertSettings settings;
@@ -256,6 +261,9 @@ class ConvertRequest {
   /// face count before building CAD. Null = no check.
   final int? memoryBudgetBytes;
 
+  /// Size of the loaded mesh along X, Y and Z, kept to check the result against.
+  final List<double>? sourceSize;
+
   ConvertRequest withMaxFaces(int? limit) => _with(outputPath, limit);
   ConvertRequest withOutputPath(String path) => _with(path, maxFaces);
 
@@ -265,7 +273,8 @@ class ConvertRequest {
       settings: settings,
       faces: faces,
       maxFaces: maxFaces,
-      memoryBudgetBytes: memoryBudgetBytes);
+      memoryBudgetBytes: memoryBudgetBytes,
+      sourceSize: sourceSize);
 
   List<Stage> get stages => [
         Stage.read,

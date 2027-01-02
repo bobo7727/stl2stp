@@ -187,4 +187,31 @@ if(STL2STP_WITH_OCCT)
         COMMAND stl2stp-regression "${CMAKE_CURRENT_SOURCE_DIR}/fixtures" "${_regression_large}" "${_regression_work}")
     set_tests_properties(stl2stp.regression PROPERTIES
         FIXTURES_REQUIRED regression_data RUN_SERIAL TRUE LABELS "regression;occt" TIMEOUT 3600)
+
+    # STEP viewer: a program that writes the samples, one that loads a file through the C API,
+    # and the script that runs them (damaged files, limits, cancelling, 1500 random damages).
+    set(_viewer_programs stl2stp-step-samples stl2stp-step-probe)
+    add_executable(stl2stp-step-samples step/samples.cpp)
+    add_executable(stl2stp-step-probe step/probe.cpp)
+    foreach(_program IN LISTS _viewer_programs)
+        target_compile_features(${_program} PRIVATE cxx_std_17)
+        target_compile_options(${_program} PRIVATE -Wall -Wextra)
+        target_include_directories(${_program} SYSTEM PRIVATE "${OCCT_INCLUDE_DIR}")
+        target_link_libraries(${_program} PRIVATE stl2stp-core Threads::Threads)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            target_link_libraries(${_program} PRIVATE
+                "-Wl,--push-state,--no-as-needed" ${_regression_occt} ${_regression_occt} "-Wl,--pop-state")
+        else()
+            target_link_libraries(${_program} PRIVATE ${_regression_occt} ${_regression_occt})
+        endif()
+    endforeach()
+    if(STL2STP_BUILD_CLI)
+        foreach(_part files damage random)
+            add_test(NAME stl2stp.step_viewer_${_part}
+                COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/step/check_step_viewer.py" --part ${_part}
+                    --probe $<TARGET_FILE:stl2stp-step-probe> --samples-tool $<TARGET_FILE:stl2stp-step-samples>
+                    --cli $<TARGET_FILE:stl2stp-cli> --work "${CMAKE_CURRENT_BINARY_DIR}/step-viewer-${_part}")
+            set_tests_properties(stl2stp.step_viewer_${_part} PROPERTIES RUN_SERIAL TRUE LABELS "occt;viewer" TIMEOUT 900)
+        endforeach()
+    endif()
 endif()

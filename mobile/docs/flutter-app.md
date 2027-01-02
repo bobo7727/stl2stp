@@ -45,8 +45,8 @@ app/
 
 各平台的改动：
 - `linux/CMakeLists.txt`：把预编译的 `libstl2stp-core.so` 一起装进 bundle 的 `lib/`。默认找 `<仓库>/build/core-shared/libstl2stp-core.so`，可用环境变量 `STL2STP_CORE_LIB` 指定；找不到时 App 仍能运行（演示模式）。
-- `linux/runner/my_application.cc`：窗口默认 430×900，标题 STL2STP，像手机一样预览。
-- `ios/Runner/Info.plist`：显示名 STL2STP，声明文件选择器识别的 `.stl` 类型（首发不支持“用其他应用打开”），中文为开发语言。
+- `linux/runner/my_application.cc`：窗口默认 430×900，标题 STEP Viewer，像手机一样预览。
+- `ios/Runner/Info.plist`：显示名 STEP Viewer（简体中文 STEP查看器），声明文件选择器识别的 `.stl` 类型和可从其他 App 打开的 `.step`/`.stp` 类型（STL 不支持“用其他应用打开”），中文为开发语言。
 - `ios/Flutter/Debug|Release.xcconfig`：可选包含 `Stl2StpCore.xcconfig`（由 `build_ios_core.sh` 生成，负责链接静态库）。没有这个文件时 iOS 工程照常编译，运行时进演示模式。
 - `macos/Runner/*.entitlements`：允许读写用户选择的文件。
 
@@ -248,7 +248,7 @@ Windows 上已有 Android SDK、NDK 28.2 和模拟器镜像，Flutter 也能编 
 ## 11. iPad 分栏和历史滑动
 
 - `useSplitLayout(size)`：宽度 ≥ 900，或者最短边 ≥ 600 且宽度 ≥ 700（iPad 竖屏 820×1180 也算）时用分栏；iPad 侧拉（Slide Over，约 375 宽）和手机布局不变。
-- 分栏：左边固定 340 宽，是首页内容（导入卡片、示例、帮助/设置按钮）加完整历史；右边是一个嵌套 `Navigator`（`detailNavigatorKey`），预览 → 转换中 → 完成/错误都在右栏里走，右栏按自己的宽度布局（单独的 `MediaQuery`），并有自己的 `ScaffoldMessenger`（提示条不会在两栏重复出现）。没选模型时右栏显示占位提示（`x.split.placeholder`）。`openModel` 有右栏时在右栏里打开并替换掉之前的页面。
+- 分栏：左边固定 340 宽，是首页内容（打开 STEP 卡片、导入卡片、示例、帮助/设置按钮）加完整历史；右边是一个嵌套 `Navigator`（`detailNavigatorKey`），预览 → 转换中 → 完成/错误都在右栏里走，右栏按自己的宽度布局（单独的 `MediaQuery`），并有自己的 `ScaffoldMessenger`（提示条不会在两栏重复出现）。没选模型时右栏显示占位提示（`x.split.placeholder`）。`openModel` 有右栏时在右栏里打开并替换掉之前的页面。
 - 历史行（`lib/widgets/history_list.dart`，首页“最近”和历史页共用）：
   - 向右滑：再次分享（行不消失）；向左滑：删除记录和文件；点一行也是再次分享。
   - 输出文件已不存在：不分享，提示“……已不存在，无法分享”，带“删除记录”按钮（只删记录）。
@@ -277,3 +277,14 @@ Windows 上已有 Android SDK、NDK 28.2 和模拟器镜像，Flutter 也能编 
 - **触感**（`lib/platform/haptics.dart`）：开始、成功用轻触，失败用中等力度；只在 iOS/Android 启用，桌面为空操作。
 - 测试：`test/features_test.dart` 的 `memory guard`（模型、预算解析、警告对话框选“减面”后按 75% 转换、拒绝）、`running conversion`（内存紧张自动取消、后台任务 begin/end/到期取消、触感调用、桌面空操作）。
 
+
+## 14. STEP 查看器（`lib/step/`）
+
+- 入口：主页“打开 STEP”卡片，免费。引擎接口见 `core-api.md`。
+- `step_scene.dart`：后台 isolate 执行阻塞的读取，主 isolate 定时取已就绪的零件。先离开再销毁：读取没返回之前不释放场景。
+- `step_controller.dart`：状态、选中、隐藏、单独看、单位、取消、降低精度重试。
+- `camera.dart` / `geometry.dart`：平行投影相机、手势换算、点选（Dart 里算射线和三角形求交）。
+- `step_canvas.dart`：绘制层接口。iOS 用 SceneKit（`ios/Runner/StepView.swift`），其他平台和测试用 `software_canvas.dart`。换绘制方案只改这一层。
+- `opening_marker.dart`：打开前写标记，正常结束后删；下次启动发现标记就说明是哪个文件，不自动重开。
+- 测试信息页（计时、内存、零件数、三角形数、帧率）在 debug/profile 可见；release 要加 `--dart-define=STL2STP_TEST_INFO=true`，不加就不会编译进去。只有 `-test` 结尾的发版 tag 会加，见 `github-release.md`。
+- 测试：`test/step_viewer_test.dart`（假引擎）、`test/step_engine_test.dart`（真引擎，需 `STL2STP_CORE_LIB`）、`integration_test/step_viewer_test.dart`（模拟器，`CHECK=step-viewer bash tool/ios/store_screenshots.sh`）。商店截图用 `CHECK=step-store`（`integration_test/step_store_screenshots_test.dart`，中英文各 5 张）。
